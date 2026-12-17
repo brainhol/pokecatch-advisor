@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 应对建议（只读版）
 // @namespace    pokecatch.stage.panel.readonly
-// @version      1.4.3
+// @version      1.4.4
 // @description  只读精简版：自动识别敌方（团体战/精英/地下通道/首领/关卡）并推荐应对阵容，不写存档、不自动操作、不外发数据。看到推荐后请手动在游戏 PC 换阵
 // @description  仅供学习交流，不得商用；数据版权归原作者，如有侵权请联系删除；运行依托篡改猴（Tampermonkey）
 // 声明：本脚本仅用于个人学习与研究，不提供任何游戏内作弊服务，也不修改游戏本身的战绩。
@@ -766,7 +766,7 @@
     re.style.cssText = 'background:#26374d;color:#cfe0f5;border:1px solid #3b5170;border-radius:6px;padding:4px 10px;cursor:pointer;font:12px system-ui';
     re.onclick = render;
     foot.appendChild(re);
-    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.4.3：不写存档 · 无自动操作 · 不外发数据'));
+    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.4.4：不写存档 · 无自动操作 · 不外发数据'));
     panel.appendChild(foot);
   }
 
@@ -935,6 +935,17 @@
       const tkey = ((scene.className || '').match(/t-(volcanic|flooded|crystal|shadowy|ancient|tunnels)/) || [])[1] || '';
       out.push({ kind: 'ug', id: 0, name: '地下通道 · ' + (theme || '未知主题'), sets: types.map(t => [t]), region: '', theme: tkey });
     });
+    // 糖果工厂：今日属性（主页横幅 .cr-type / 队伍编辑 .evt-meta / 冒险区 .zone-head）
+    document.querySelectorAll('.cr-type, .evt-meta, .zone-box .zone-head').forEach(n => {
+      if (seen.has('candy') || !visOf(n)) return;
+      const txt = n.textContent || '';
+      if (!txt.includes('今日属性') && !txt.includes('Type du jour')) return;
+      const badge = n.querySelector('[data-type]');
+      const t = badge && badge.dataset.type;
+      if (!TYPES_18.has(t)) return;
+      out.push({ kind: 'candy', id: 0, name: '糖果工厂', sets: [[t]], region: '', theme: '' });
+      seen.add('candy');
+    });
     return out;
   }
 
@@ -976,7 +987,7 @@
   const tchip = t =>
     `<span style="background:${TYPE_COLOR[t] || '#666'};color:#fff;border-radius:4px;padding:0 4px;font-size:11px">${tcn(t)}</span>`;
   const fmtDmg = v => v >= 10000 ? (v / 10000).toFixed(1) + '万' : String(Math.round(v));
-  const KIND_CN = { raid: '每日团体战', elite: '精英传说', boss: '首领', wb: '世界首领', ug: '地下通道' };
+  const KIND_CN = { raid: '每日团体战', elite: '精英传说', boss: '首领', wb: '世界首领', ug: '地下通道', candy: '糖果工厂' };
 
   function enemyRow(r, i, avg) {
     const mv = r.best.mv;
@@ -1010,6 +1021,9 @@
     tunnels: { best: [['焰白酋雷姆',315],['凤王',297],['莱希拉姆',296],['盖欧卡',279],['雷吉奇卡斯',278],['帝牙卢卡',278],['哲尔尼亚斯',265],['请假王',261]],
       noleg: [['请假王',261],['水晶灯火灵',234],['冰伊布',225],['坦克臭鼬',225],['太古盔甲',216],['臭臭泥',216],['冻原熊',213],['怪颚龙',213]] },
   };
+
+  // 糖果工厂攻略实测阵容（攻略站核心池 v0.6.232 · 普通 R0 · 无宝石，avg=平均层数）
+  const CANDY_GUIDE = {"normal":{"avg":61.8,"team":[["超级超梦 X",71501],["代拉基翁",639],["师父鼬",620],["凯路迪欧",647],["焰白酋雷姆",64602],["美洛耶塔（舞步形态）",64801]]},"fire":{"avg":65.8,"team":[["凯路迪欧",647],["超级化石翼龙",71421],["水君",245],["班基拉斯",248],["凤王",250],["盖欧卡",382]]},"water":{"avg":62.8,"team":[["雷公",243],["帝牙卢卡",483],["帕路奇亚",484],["捷克罗姆",644],["雷电云（灵兽形态）",64201],["超级电龙",71811]]},"grass":{"avg":68.7,"team":[["席多蓝恩",485],["暗黑酋雷姆",64601],["超级烈空坐",73841],["闪电鸟",145],["凤王",250],["化石翼龙",142]]},"electric":{"avg":70,"team":[["原始固拉多",73831],["烈咬陆鲨",445],["土地云（灵兽形态）",64501],["暗黑酋雷姆",64601],["超甲狂犀",464],["帝牙卢卡",483]]},"ice":{"avg":65,"team":[["凤王",250],["席多蓝恩",485],["莱希拉姆",643],["超级超梦 X",71501],["火焰鸟",146],["炎帝",244]]},"fighting":{"avg":65.5,"team":[["超级超梦 X",71501],["化石翼龙",142],["烈空坐",384],["伊裴尔塔尔",717],["闪电鸟",145],["火焰鸟",146]]},"poison":{"avg":64.3,"team":[["超梦",150],["拉帝欧斯",381],["固拉多",383],["基拉祈",385],["帝牙卢卡",483],["龙头地鼠",530]]},"ground":{"avg":64.7,"team":[["大竺葵",154],["盖欧卡",382],["固拉多",383],["巨蔓藤",465],["帕路奇亚",484],["哲尔尼亚斯",716]]},"flying":{"avg":66,"team":[["超级烈空坐",73841],["暗黑酋雷姆",64601],["雷伊布",135],["闪电鸟",145],["自爆磁怪",462],["帝牙卢卡",483]]},"psychic":{"avg":64.2,"team":[["原始盖欧卡",73821],["炎帝",244],["凤王",250],["帝牙卢卡",483],["莱希拉姆",643],["伊裴尔塔尔",717]]},"bug":{"avg":73.3,"team":[["帝牙卢卡",483],["原始固拉多",73831],["烈空坐",384],["凤王",250],["席多蓝恩",485],["比克提尼",494]]},"rock":{"avg":66.7,"team":[["原始盖欧卡",73821],["椰蛋树",103],["水君",245],["固拉多",383],["帝牙卢卡",483],["帕路奇亚",484]]},"ghost":{"avg":60,"team":[["炎帝",244],["班基拉斯",248],["凤王",250],["乌鸦头头",430],["自爆磁怪",462],["莱希拉姆",643]]},"dragon":{"avg":56,"team":[["椰蛋树",103],["超级烈空坐",73841],["雷吉奇卡斯",486],["哲尔尼亚斯",716],["暗黑酋雷姆",64601],["霸王花",45]]},"dark":{"avg":62.8,"team":[["暗黑酋雷姆",64601],["斗笠菇",286],["盖欧卡",382],["烈空坐",384],["帝牙卢卡",483],["帕路奇亚",484]]},"steel":{"avg":66.5,"team":[["凯路迪欧",647],["原始固拉多",73831],["莱希拉姆",643],["火焰鸟",146],["炎帝",244],["凤王",250]]},"fairy":{"avg":65.8,"team":[["原始固拉多",73831],["席多蓝恩",485],["比克提尼",494],["炎帝",244],["凤王",250],["盖欧卡",382]]}};
 
   // 起点建议（学习远征榜）：终点≈纪录±10 与起点无关；低于起点的层无奖励；深起点拿晶洞加成但丢金币
   function ugAdvice(save) {
@@ -1054,7 +1068,14 @@
         if (a) sec.appendChild(el('div', 'pcs-note',
           '💡 建议起点：第 ' + a.rec + ' 层 · ' + a.why + (a.capped ? '（更深起点未解锁）' : '')));
       }
-      const opts = ug ? { avg: true, survival: true } : undefined;
+      const candy = foe.kind === 'candy';
+      if (candy) {
+        const ct = foe.sets[0][0];
+        const cnt = Object.keys(TYPE_COLOR).filter(a => ((CDATA.c[a] || {})[ct] ?? 1) > 1);
+        sec.appendChild(el('div', 'pcs-note', '👊 克制属性：' + cnt.map(tcn).join('、') + ' · 敌人全是' + tcn(ct) + '系（Lv.80 起步逐层升至 100，60 层起带阶级）'));
+        sec.appendChild(el('div', 'pcs-note', '🎁 每 5 层一批经验糖 · 第 10 层起每 10 层 5 颗神奇糖果（每日上限 25 颗）'));
+      }
+      const opts = ug ? { avg: true, survival: true } : candy ? { survival: true } : undefined;
       const mine = counterTop(foe.sets, owned, 6, opts);
       const t1 = el('div', 'pcs-t');
       t1.textContent = '✅ 我现有的最强应对' + (ug ? '（含生存权重）' : '');
@@ -1081,6 +1102,24 @@
           det.appendChild(d);
         }
         sec.appendChild(det);
+      }
+
+      if (candy && CANDY_GUIDE[foe.sets[0][0]]) {
+        const g = CANDY_GUIDE[foe.sets[0][0]];
+        const det2 = document.createElement('details');
+        det2.className = 'pcs-ugref';
+        const sm2 = document.createElement('summary');
+        sm2.textContent = '🍬 攻略实测阵容（普通 R0 · 平均 ' + g.avg + ' 层）';
+        det2.appendChild(sm2);
+        const d2 = el('div', 'pcs-note');
+        d2.innerHTML = g.team.map(x => {
+          const gx = CDATA.m[String(x[1])];
+          const own = owned.has(x[1]) || (gx && owned.has(gx[3]));
+          return own ? '<b style="color:#7ce38b">✓' + x[0] + '</b>' : x[0];
+        }).join(' · ');
+        det2.appendChild(d2);
+        det2.appendChild(el('div', 'pcs-note', '绿色=你已有 · 来源：攻略站核心池实测（v0.6.232 老样本，未含新宝可梦）'));
+        sec.appendChild(det2);
       }
 
       panel.insertBefore(sec, panel.children[1] || null);
