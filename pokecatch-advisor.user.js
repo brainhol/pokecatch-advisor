@@ -11,8 +11,8 @@
 // @match        https://pokecatch-online.app/*
 // @grant        none
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/brainhol/pokecatch-advisor/main/pokecatch-advisor.user.js
-// @downloadURL  https://raw.githubusercontent.com/brainhol/pokecatch-advisor/main/pokecatch-advisor.user.js
+// @updateURL    https://cdn.jsdelivr.net/gh/brainhol/pokecatch-advisor@main/pokecatch-advisor.user.js
+// @downloadURL  https://cdn.jsdelivr.net/gh/brainhol/pokecatch-advisor@main/pokecatch-advisor.user.js
 // @homepageURL  https://github.com/brainhol/pokecatch-advisor
 // ==/UserScript==
 
