@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 应对建议（只读版）
 // @namespace    pokecatch.stage.panel.readonly
-// @version      1.4.5
+// @version      1.5.0
 // @description  只读精简版：自动识别敌方（团体战/精英/地下通道/首领/关卡）并推荐应对阵容，不写存档、不自动操作、不外发数据。看到推荐后请手动在游戏 PC 换阵
 // @description  仅供学习交流，不得商用；数据版权归原作者，如有侵权请联系删除；运行依托篡改猴（Tampermonkey）
 // 声明：本脚本仅用于个人学习与研究，不提供任何游戏内作弊服务，也不修改游戏本身的战绩。
@@ -759,6 +759,7 @@
     head.appendChild(x);
     panel.appendChild(head);
     try { renderEnemy(save); } catch (e) {}
+    try { renderMegaStones(save); } catch (e) {}
     try { renderChapter(save); } catch (e) {}
     try { renderRoute(save); } catch (e) {}
     const foot = el('div', 'pcs-sec');
@@ -766,7 +767,7 @@
     re.style.cssText = 'background:#26374d;color:#cfe0f5;border:1px solid #3b5170;border-radius:6px;padding:4px 10px;cursor:pointer;font:12px system-ui';
     re.onclick = render;
     foot.appendChild(re);
-    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.4.5：不写存档 · 无自动操作 · 不外发数据'));
+    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.5.0：不写存档 · 无自动操作 · 不外发数据'));
     panel.appendChild(foot);
   }
 
@@ -946,6 +947,15 @@
       out.push({ kind: 'candy', id: 0, name: '糖果工厂', sets: [[t]], region: '', theme: '' });
       seen.add('candy');
     });
+    // 传说超级团体战：活动页 .rh-hb.mr 卡（img.mr-boss 含 foe id）
+    document.querySelectorAll('.rh-hb.mr').forEach(card => {
+      if (seen.has('mraid') || !visOf(card)) return;
+      const id = imgId(card.querySelector('img.mr-boss'));
+      const mr = id ? MEGA_GUIDE.raids[String(id)] : null;
+      if (!mr) return;
+      out.push({ kind: 'mraid', id, name: mr.name, sets: [mr.types], region: mr.zone || '' });
+      seen.add('mraid');
+    });
     // 宝可方块首领：.map-region 内 .bb-boss img 含 boss id
     document.querySelectorAll('.map-region').forEach(reg => {
       if (seen.has('bloc') || !visOf(reg)) return;
@@ -998,7 +1008,7 @@
   const tchip = t =>
     `<span style="background:${TYPE_COLOR[t] || '#666'};color:#fff;border-radius:4px;padding:0 4px;font-size:11px">${tcn(t)}</span>`;
   const fmtDmg = v => v >= 10000 ? (v / 10000).toFixed(1) + '万' : String(Math.round(v));
-  const KIND_CN = { raid: '每日团体战', elite: '精英传说', boss: '首领', wb: '世界首领', ug: '地下通道', candy: '糖果工厂', bloc: '宝可方块首领' };
+  const KIND_CN = { raid: '每日团体战', elite: '精英传说', boss: '首领', wb: '世界首领', ug: '地下通道', candy: '糖果工厂', bloc: '宝可方块首领', mraid: '传说超级团战' };
 
   function enemyRow(r, i, avg) {
     const mv = r.best.mv;
@@ -1038,6 +1048,9 @@
 
   // 宝可方块首领模拟榜（攻略站核心池 R0 · 10 人队 · step=平均步数 · week=周收益）
   const BLOC_GUIDE = {"143":{"name":"卡比兽","top":[{"ids":[534,286,68,214,539,297,64801,620,475,257],"step":7.43,"week":127},{"ids":[534,286,68,214,539,297,64801,620,475,639],"step":7.43,"week":127},{"ids":[534,286,68,214,539,297,64801,620,475,486],"step":7.71,"week":137},{"ids":[534,286,68,214,539,297,64801,620,475,500],"step":7.43,"week":127},{"ids":[534,286,68,214,539,297,64801,620,475,57],"step":7.43,"week":127}]},"217":{"name":"圈圈熊","top":[{"ids":[534,68,620,286,647,214,639,475,500,297],"step":8.43,"week":152},{"ids":[534,68,620,286,647,214,639,475,500,106],"step":8.43,"week":152},{"ids":[534,68,620,286,647,214,639,475,297,106],"step":8.29,"week":152},{"ids":[534,68,620,286,647,214,639,475,539,106],"step":8.5,"week":152},{"ids":[534,68,620,286,647,214,639,475,500,539],"step":8.5,"week":152}]},"463":{"name":"大舌舔","top":[{"ids":[534,286,68,214,647,539,620,297,475,639],"step":7.21,"week":119.5},{"ids":[534,286,68,214,647,539,620,297,475,106],"step":7.21,"week":119.5},{"ids":[534,286,68,214,647,539,620,64801,475,106],"step":7.14,"week":117},{"ids":[534,286,68,214,647,539,620,297,475,257],"step":7.21,"week":119.5},{"ids":[534,286,68,214,647,539,620,500,475,106],"step":7.14,"week":117}]},"631":{"name":"熔蚁兽","top":[{"ids":[382,409,484,185,383,464,567,369,526,248],"step":9.14,"week":152},{"ids":[382,409,484,185,383,464,567,369,647,248],"step":9.14,"week":152},{"ids":[382,409,484,185,383,464,567,369,526,321],"step":9,"week":152},{"ids":[382,409,484,185,383,464,567,369,526,593],"step":9,"week":152},{"ids":[382,409,484,185,383,464,567,369,321,248],"step":9.14,"week":152}]},"317":{"name":"吞食兽","top":[{"ids":[150,383,579,381,606,103,196,464,65,282],"step":7.29,"week":122},{"ids":[150,383,579,381,606,103,196,464,530,282],"step":7.29,"week":122},{"ids":[150,383,579,381,606,103,196,464,530,561],"step":7.29,"week":122},{"ids":[150,383,579,381,606,103,196,464,530,473],"step":7.5,"week":129.5},{"ids":[150,383,579,381,606,103,196,464,530,482],"step":7.21,"week":119.5}]},"89":{"name":"臭臭泥","top":[{"ids":[383,464,150,530,64501,445,389,473,386,76],"step":8.07,"week":149.5},{"ids":[383,464,150,530,64501,445,389,473,386,409],"step":8.14,"week":152},{"ids":[383,464,150,530,64501,445,389,473,386,623],"step":8,"week":147},{"ids":[383,464,150,530,64501,445,389,473,386,196],"step":8.07,"week":149.5},{"ids":[383,464,150,530,64501,445,389,473,386,381],"step":8.14,"week":152}]},"518":{"name":"梦梦蚀","top":[{"ids":[589,214,623,48701,354,248,359,409,430,464],"step":7,"week":112},{"ids":[589,214,623,48701,354,248,359,409,430,637],"step":6.86,"week":107},{"ids":[589,214,623,48701,354,248,359,409,430,625],"step":6.93,"week":109.5},{"ids":[589,214,623,48701,354,248,359,409,430,477],"step":7.14,"week":117},{"ids":[589,214,623,48701,354,248,359,625,430,464],"step":7.14,"week":117}]},"321":{"name":"吼鲸王","top":[{"ids":[103,49201,465,549,192,254,644,45,556,272],"step":7.36,"week":124.5},{"ids":[103,49201,465,549,192,254,644,470,556,45],"step":7.29,"week":122},{"ids":[103,49201,465,549,192,254,644,470,45,272],"step":7.36,"week":124.5},{"ids":[103,49201,465,549,192,254,644,470,407,272],"step":7.36,"week":124.5},{"ids":[103,49201,465,549,192,254,644,470,556,3],"step":7.21,"week":119.5}]},"71":{"name":"大食花","top":[{"ids":[64601,250,643,609,244,494,555,384,150,136],"step":10,"week":164},{"ids":[64601,250,643,609,244,494,555,384,150,430],"step":10.07,"week":165},{"ids":[64601,250,643,609,244,494,555,384,150,521],"step":10,"week":164},{"ids":[64601,250,643,609,244,494,555,384,150,157],"step":10.14,"week":166},{"ids":[64601,250,643,609,244,494,555,384,150,628],"step":10.07,"week":165}]},"450":{"name":"河马兽","top":[{"ids":[382,64602,103,332,465,549,556,484,49201,192],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,492],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,254],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,49201],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,182],"step":8.14,"week":152}]},"306":{"name":"波士可多拉","top":[{"ids":[647,382,423,42301,484,448,483,150,80,279],"step":9.21,"week":153},{"ids":[647,382,423,42301,484,448,483,150,321,80],"step":9.29,"week":154},{"ids":[647,382,423,42301,484,448,483,150,321,279],"step":9.21,"week":153},{"ids":[647,382,423,42301,484,448,483,150,383,279],"step":9.21,"week":153},{"ids":[647,382,423,42301,484,448,483,150,321,368],"step":9.14,"week":152}]},"604":{"name":"麻麻鳗鱼王","top":[{"ids":[383,464,530,64501,445,389,473,623,76,409],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,76,232],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,553,409],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,76,553],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,232,409],"step":8.14,"week":152}]},"473":{"name":"象牙猪","top":[{"ids":[382,146,6,250,465,103,647,484,534,637],"step":8.36,"week":152},{"ids":[382,146,6,250,465,103,647,484,534,492],"step":8.43,"week":152},{"ids":[382,146,6,250,465,103,647,80,534,637],"step":8.36,"week":152},{"ids":[382,146,6,250,465,103,647,484,368,637],"step":8.36,"week":152},{"ids":[382,146,6,250,465,103,647,484,365,637],"step":8.36,"week":152}]},"297":{"name":"铁掌力士","top":[{"ids":[150,386,384,250,196,381,606,579,521,282],"step":8.07,"week":149.5},{"ids":[150,386,384,250,196,381,606,579,521,628],"step":8.14,"week":152},{"ids":[150,386,384,250,196,381,606,579,521,65],"step":8.07,"week":149.5},{"ids":[150,386,384,250,196,381,606,65,521,628],"step":8.14,"week":152},{"ids":[150,386,384,250,196,381,606,579,521,103],"step":8.14,"week":152}]},"214":{"name":"赫拉克罗斯","top":[{"ids":[384,250,521,628,149,142,398,373,85,334],"step":10,"week":164},{"ids":[384,250,521,628,149,142,398,373,85,64501],"step":10,"week":164},{"ids":[384,250,521,628,149,142,398,373,64501,18],"step":10.14,"week":166},{"ids":[384,250,521,628,149,142,398,373,85,430],"step":9.71,"week":160},{"ids":[384,250,521,628,149,142,398,373,85,169],"step":10,"week":164}]},"279":{"name":"大嘴鸥","top":[{"ids":[462,64201,181,145,135,243,604,644,47903,26],"step":10.93,"week":177},{"ids":[462,64201,181,145,135,243,604,644,47902,26],"step":11,"week":178},{"ids":[462,64201,181,145,135,243,604,644,47904,26],"step":10.86,"week":176},{"ids":[462,64201,181,145,135,243,604,644,47905,26],"step":10.93,"week":177},{"ids":[462,64201,181,145,135,243,604,644,310,26],"step":10.79,"week":175}]}};
+
+  // 超级石攻略数据（攻略站 mega-guide · 0.6.292）：8 个传说超级团战 + 42 石头获取渠道
+  const MEGA_GUIDE = {"raids":{"71501":{"name":"超级超梦 X","types":["psychic","fighting"],"zone":"华蓝洞窟","g1":"psychic","g2":"fighting","burst":"精神击破","stone":"超梦进化石 X","tips":[249,72821,655,518,671,700,282,637,628,521,715,576]},"73801":{"name":"超级拉帝亚斯","types":["dragon","psychic"],"zone":"南方孤岛","g1":"dragon","g2":"psychic","burst":"薄雾球","stone":"拉帝亚斯进化石","tips":[72821,483,589,655,376,212,282,615,518,691,248,635]},"73821":{"name":"原始盖欧卡","types":["water"],"zone":"觉醒祠堂","g1":"water","g2":"water","burst":"根源波动","stone":"靛蓝色宝珠","tips":[644,74601,154,709,598,706,673,3,70031,591,73,569]},"77191":{"name":"超级蒂安希","types":["rock","fairy"],"zone":"镜穴","g1":"rock","g2":"fairy","burst":"钻石风暴","stone":"蒂安希进化石","tips":[72081,385,376,530,598,601,34,208,625,3,591,589]},"71502":{"name":"超级超梦 Y","types":["psychic"],"zone":"华蓝洞窟","g1":"psychic","g2":"psychic","burst":"精神击破","stone":"超梦进化石 Y","tips":[250,589,73761,212,687,655,376,197,553,717,709,73021]},"73841":{"name":"超级烈空坐","types":["dragon","flying"],"zone":"天空柱","g1":"dragon","g2":"flying","burst":"画龙点睛","stone":"陨石","tips":[72481,483,699,713,614,526,248,584,615,569,282,703]},"73811":{"name":"超级拉帝欧斯","types":["dragon","psychic"],"zone":"南方孤岛","g1":"dragon","g2":"psychic","burst":"洁净光芒","stone":"拉帝欧斯进化石","tips":[72821,483,589,376,655,212,282,518,615,561,248,691]},"73831":{"name":"原始固拉多","types":["ground","fire"],"zone":"觉醒祠堂","g1":"ground","g2":"fire","burst":"断崖之剑","stone":"朱红色宝珠","tips":[70801,382,130,503,693,581,154,549,576,9,547,537]}},"stones":[{"key":"venusaurite","name":"妙蛙花进化石","mega":"超级妙蛙花","src":"剧情第86章Labo Platane自选；野外kanto·Forêt de Jade 1%（卡洛斯联盟后）"},{"key":"charizardite-x","name":"喷火龙进化石Ｘ","mega":"超级喷火龙 X","src":"剧情第86章Labo Platane自选；野外kanto·Route 3/Route 9 1%（卡洛斯联盟后）"},{"key":"charizardite-y","name":"喷火龙进化石Ｙ","mega":"超级喷火龙 Y","src":"剧情第86章Labo Platane自选；野外kanto·Route 3/Route 9 1%（卡洛斯联盟后）"},{"key":"blastoisinite","name":"水箭龟进化石","mega":"超级水箭龟","src":"剧情第86章Labo Platane自选；野外kanto·Pont Pépite/Route 1 1%（卡洛斯联盟后）"},{"key":"beedrillite","name":"大针蜂进化石","mega":"超级大针蜂","src":"野外kanto·Forêt de Jade 1%（卡洛斯联盟后）"},{"key":"pidgeotite","name":"大比鸟进化石","mega":"超级大比鸟","src":"章节团战·第1章Route 1()3%（卡洛斯联盟后）"},{"key":"alakazite","name":"胡地进化石","mega":"超级胡地","src":"游戏城推币机"},{"key":"slowbronite","name":"呆壳兽进化石","mega":"超级呆壳兽","src":"章节团战·第5章Route 12-13()3%（卡洛斯联盟后）"},{"key":"gengarite","name":"耿鬼进化石","mega":"超级耿鬼","src":"定点遭遇·Tour Pokémon 1%（卡洛斯联盟后）"},{"key":"kangaskhanite","name":"袋兽进化石","mega":"超级袋兽","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"pinsirite","name":"凯罗斯进化石","mega":"超级凯罗斯","src":"野外kanto·Parc Naturel/Parc Safari 1%（卡洛斯联盟后）"},{"key":"gyaradosite","name":"暴鲤龙进化石","mega":"超级暴鲤龙","src":"章节团战·第21章Lac Colère()3%（卡洛斯联盟后）"},{"key":"aerodactylite","name":"化石翼龙进化石","mega":"超级化石翼龙","src":"至尊晶洞开启 10%"},{"key":"ampharosite","name":"电龙进化石","mega":"超级电龙","src":"定点遭遇·Phare d'Oliville 1%（卡洛斯联盟后）"},{"key":"steelixite","name":"大钢蛇进化石","mega":"超级大钢蛇","src":"至尊晶洞开启 10%"},{"key":"scizorite","name":"巨钳螳螂进化石","mega":"超级巨钳螳螂","src":"野外johto·Parc Naturel 1%（卡洛斯联盟后）"},{"key":"heracronite","name":"赫拉克罗斯进化石","mega":"超级赫拉克罗斯","src":"野外johto·Route 33/Route 42 1%（卡洛斯联盟后）"},{"key":"houndoominite","name":"黑鲁加进化石","mega":"超级黑鲁加","src":"野外sinnoh·Rive du Lac Courage/Route 10 1%（卡洛斯联盟后）"},{"key":"tyranitarite","name":"班基拉斯进化石","mega":"超级班基拉斯","src":"剧情第96章Route Victoire自选；野外johto·Mont Argenté/Route 15 1%（卡洛斯联盟后）"},{"key":"sceptilite","name":"蜥蜴王进化石","mega":"超级蜥蜴王","src":"野外hoenn·Route 101/Route 119 1%（卡洛斯联盟后）"},{"key":"blazikenite","name":"火焰鸡进化石","mega":"超级火焰鸡","src":"野外hoenn·Routes 102-103 1%（卡洛斯联盟后）"},{"key":"swampertite","name":"巨沼怪进化石","mega":"超级巨沼怪","src":"野外hoenn·Route 104 1%（卡洛斯联盟后）"},{"key":"gardevoirite","name":"沙奈朵进化石","mega":"超级沙奈朵","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"sablenite","name":"勾魂眼进化石","mega":"超级勾魂眼","src":"至尊晶洞开启 10%"},{"key":"mawilite","name":"大嘴娃进化石","mega":"超级大嘴娃","src":"剧情第87章Cave Connecterre自选；野外hoenn·Grotte Granite/Grotte Origine 1%（卡洛斯联盟后）"},{"key":"aggronite","name":"波士可多拉进化石","mega":"超级波士可多拉","src":"野外hoenn·Grotte Granite 1%（卡洛斯联盟后）"},{"key":"medichamite","name":"恰雷姆进化石","mega":"超级恰雷姆","src":"定点遭遇·Sommet du Mont Mémoria 1%（卡洛斯联盟后）"},{"key":"manectite","name":"雷电兽进化石","mega":"超级雷电兽","src":"章节团战·第34章Route 110()3%（卡洛斯联盟后）"},{"key":"sharpedonite","name":"巨牙鲨进化石","mega":"超级巨牙鲨","src":"章节团战·第40章Route 124()3%（卡洛斯联盟后）"},{"key":"cameruptite","name":"喷火驼进化石","mega":"超级喷火驼","src":"定点遭遇·Route 112 1%（卡洛斯联盟后）"},{"key":"altarianite","name":"七夕青鸟进化石","mega":"超级七夕青鸟","src":"章节团战·第36章Route 114()3%（卡洛斯联盟后）"},{"key":"banettite","name":"诅咒娃娃进化石","mega":"超级诅咒娃娃","src":"定点遭遇·Sommet du Mont Mémoria 1%（卡洛斯联盟后）"},{"key":"absolite","name":"阿勃梭鲁进化石","mega":"超级阿勃梭鲁","src":"章节团战·第38章Route 120()3%（卡洛斯联盟后）"},{"key":"glalitite","name":"冰鬼护进化石","mega":"超级冰鬼护","src":"章节团战·第39章Sommet du Mont Mémoria()3%（卡洛斯联盟后）"},{"key":"salamencite","name":"暴飞龙进化石","mega":"超级暴飞龙","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"metagrossite","name":"巨金怪进化石","mega":"超级巨金怪","src":"孵化该家族宝可梦（卡洛斯联盟后）；孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"lopunnite","name":"长耳兔进化石","mega":"超级长耳兔","src":"野外sinnoh·Pré de Floraville/Square Paisible 1%（卡洛斯联盟后）"},{"key":"garchompite","name":"烈咬陆鲨进化石","mega":"超级烈咬陆鲨","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"lucarionite","name":"路卡利欧进化石","mega":"超级路卡利欧","src":"剧情第90章Tour Maîtrise自选；章节团战·第90章Tour Maîtrise()3%（卡洛斯联盟后）"},{"key":"abomasite","name":"暴雪王进化石","mega":"超级暴雪王","src":"章节团战·第56章Route 216()3%（卡洛斯联盟后）"},{"key":"galladite","name":"艾路雷朵进化石","mega":"超级艾路雷朵","src":"定点遭遇·Route 209 1%（卡洛斯联盟后）"},{"key":"audinite","name":"差不多娃娃进化石","mega":"超级差不多娃娃","src":"孵化该家族宝可梦（卡洛斯联盟后）"}]};
 
   // 起点建议（学习远征榜）：终点≈纪录±10 与起点无关；低于起点的层无奖励；深起点拿晶洞加成但丢金币
   function ugAdvice(save) {
@@ -1136,6 +1149,29 @@
         sec.appendChild(det2);
       }
 
+      if (foe.kind === 'mraid') {
+        const mr = MEGA_GUIDE.raids[String(foe.id)];
+        if (mr) {
+          sec.appendChild(el('div', 'pcs-note', '⏱️ 等阶 I–V：奖励第 1/2/4/5 阶宝石、第 3 阶动态相框 · 首领爆发技 ' + mr.burst));
+          sec.appendChild(el('div', 'pcs-note', '💎 掉落 ' + tcn(mr.g1) + (mr.g2 && mr.g2 !== mr.g1 ? '、' + tcn(mr.g2) : '') + ' 宝石 · 升满一只至尊需 15 颗（1+2+3+4+5）· 至尊宝石只能打这里'));
+          const det4 = document.createElement('details');
+          det4.className = 'pcs-ugref';
+          const sm4 = document.createElement('summary');
+          sm4.textContent = '📋 官方推荐宝可梦（精英通关队高频 12 只）';
+          det4.appendChild(sm4);
+          const d4 = el('div', 'pcs-note');
+          d4.innerHTML = mr.tips.map(x => {
+            const gx = CDATA.m[String(x)];
+            const nm = gx ? gx[0] : x;
+            const own = owned.has(x) || (gx && owned.has(gx[3]));
+            return own ? '<b style="color:#7ce38b">✓' + nm + '</b>' : nm;
+          }).join('、');
+          det4.appendChild(d4);
+          det4.appendChild(el('div', 'pcs-note', '绿色=你已有 · 来源：游戏内官方推荐（击败该首领的队伍高频统计）'));
+          sec.appendChild(det4);
+        }
+      }
+
       if (foe.kind === 'bloc') {
         sec.appendChild(el('div', 'pcs-note', '⏱️ 限时输出战：150 秒打血量，10 人队，用每周打最高层数的阵容'));
         const g = BLOC_GUIDE[String(foe.id)];
@@ -1172,6 +1208,8 @@
     let sig = '';
     try {
       sig = scanEnemy().map(f => f.kind + f.id + f.sets.flat().join('')).join('|');
+      const gm = document.querySelector('.gm-panel');
+      if (gm && visOf(gm)) sig += '|stones:' + [...gm.querySelectorAll('.gm-cell')].map(c => c.className).join(',');
     } catch (e) {}
     if (sig !== enemySig) {
       enemySig = sig;
@@ -1181,6 +1219,81 @@
     }
   }).observe(document.body, { childList: true, subtree: true });
 
+
+
+  // ---------- 超级石收集（v1.5，读 .gm-panel 格子状态，纯只读） ----------
+  function renderMegaStones(save) {
+    const old = document.getElementById('pcs-stones');
+    if (old) old.remove();
+    const gm = document.querySelector('.gm-panel');
+    if (!gm || !visOf(gm)) return;
+    const grids = [...gm.querySelectorAll('.gm-grid')];
+    if (!grids.length) return;
+    const keyOf = c => {
+      const img = c.querySelector('img');
+      const m = img && (img.getAttribute('src') || '').match(/items\/([a-z0-9-]+)\.png/i);
+      return m ? m[1] : null;
+    };
+    const legNames = {};
+    for (const r of Object.values(MEGA_GUIDE.raids)) legNames[r.stone] = r.name;
+    const LEG_KEYS = ['mewtwonite-x', 'mewtwonite-y', 'latiasite', 'latiosite', 'blue-orb', 'red-orb', 'meteorite', 'diancite'];
+    const owned = [], missing = [], missLeg = [];
+    let legOwned = 0;
+    grids.forEach((g, gi) => {
+      [...g.querySelectorAll('.gm-cell')].forEach(c => {
+        const key = keyOf(c);
+        if (!key) return;
+        const has = !c.classList.contains('unknown');
+        const info = MEGA_GUIDE.stones.find(x => x.key === key);
+        if (gi === 0) {
+          if (has) owned.push(info || { name: key, mega: '', src: '' });
+          else if (info) missing.push(info);
+        } else {
+          const stoneName = info ? info.name : key;
+          const megaName = legNames[stoneName] || '';
+          if (has) legOwned++;
+          else missLeg.push({ name: stoneName, mega: megaName });
+        }
+      });
+    });
+    if (!owned.length && !missing.length && !legOwned && !missLeg.length) return;
+    const sec = el('div', 'pcs-sec');
+    sec.id = 'pcs-stones';
+    sec.appendChild(el('div', 'pcs-t', '🔮 超级石收集'));
+    const shinyM = (gm.textContent || '').match(/异色\s*(\d+)\s*\/\s*42/);
+    sec.appendChild(el('div', '', '已拥有 ' + owned.length + ' / 42' +
+      (shinyM ? ' · 异色 ' + shinyM[1] + ' / 42' : '') +
+      ' · 传说石 ' + legOwned + ' / 8'));
+    if (missing.length || missLeg.length) {
+      const det = document.createElement('details');
+      det.className = 'pcs-ugref';
+      const sm = document.createElement('summary');
+      sm.textContent = '📥 未拥有 ' + (missing.length + missLeg.length) + ' 枚 · 获取指引';
+      det.appendChild(sm);
+      const groups = {};
+      missing.forEach(mInfo => {
+        const g = (mInfo.src.match(/^[^·第0-9]+/) || ['其他'])[0].replace(/[0-9].*$/, '') || '其他';
+        (groups[g] = groups[g] || []).push(mInfo);
+      });
+      for (const [g, arr] of Object.entries(groups)) {
+        det.appendChild(el('div', 'pcs-note', '▸ ' + g));
+        arr.forEach(mInfo => {
+          det.appendChild(el('div', 'pcs-note', '　' + mInfo.name + '（' + mInfo.mega + '）— ' + mInfo.src));
+        });
+      }
+      if (missLeg.length) {
+        det.appendChild(el('div', 'pcs-note', '▸ 传说石（每周二传说超级团体战轮换）'));
+        missLeg.forEach(mInfo => {
+          det.appendChild(el('div', 'pcs-note', '　' + mInfo.name + (mInfo.mega ? '（' + mInfo.mega + '）' : '') + ' — 打对应至尊团战 1/2/4/5 阶拿宝石'));
+        });
+      }
+      det.appendChild(el('div', 'pcs-note', '来源：攻略站 mega-guide（0.6.292）· 剧情自选和野外定点都在卡洛斯联盟后'));
+      sec.appendChild(det);
+    } else {
+      sec.appendChild(el('div', 'pcs-good', '50 枚全收集 ✅'));
+    }
+    panel.appendChild(sec);
+  }
 
   // ---------- 养成路线清单（v1.4，读存档自动打勾，纯只读） ----------
   const ROUTE = {"workers":[{"id":248,"name":"班基拉斯","modes":"ucb"},{"id":464,"name":"超甲狂犀","modes":"ucb"},{"id":589,"name":"骑士蜗牛","modes":"ucb"},{"id":625,"name":"劈斩司令","modes":"cb"}],"stages":[{"num":1,"title":"裸 R0 首通起步，解锁焰白酋雷姆","battles":31,"gems":31,"unlocks":[{"id":64602,"name":"焰白酋雷姆"}],"items":[{"uid":"act_6","k":"man","txt":"🌈 盖欧卡 口味 无口味→+10.0%","sub":""},{"uid":"act_7","k":"man","txt":"🧊 方块首领 熔蚁兽 稳 5 阶","sub":""},{"uid":"act_8","k":"man","txt":"🌈 盖欧卡 口味 +10.0%→+20.0%","sub":""},{"uid":"act_9","k":"rk","id":643,"to":2,"txt":"💎 莱希拉姆 R0→R2","sub":"重练 4.4M · 100 糖"},{"uid":"act_10","k":"lv","id":409,"txt":"🍬 战槌龙 练到 Lv.100","sub":"15.2M 经验 · 19 糖 · 解锁焰白酋雷姆"},{"uid":"act_11","k":"lv","id":526,"txt":"🍬 庞岩怪 练到 Lv.100","sub":"15.2M 经验 · 19 糖 · 解锁焰白酋雷姆"},{"uid":"act_12","k":"lv","id":260,"txt":"🍬 巨沼怪 练到 Lv.100","sub":"15.2M 经验 · 19 糖 · 解锁焰白酋雷姆"},{"uid":"act_13","k":"lv","id":567,"txt":"🍬 始祖大鸟 练到 Lv.100","sub":"15.2M 经验 · 19 糖 · 解锁焰白酋雷姆"},{"uid":"act_14","k":"rk","id":248,"to":1,"txt":"💎 班基拉斯 R0→R1","sub":"重练 1.7M · 50 糖"},{"uid":"act_15","k":"rk","id":409,"to":2,"txt":"💎 战槌龙 R0→R2","sub":"重练 36.6M · 50 糖"},{"uid":"act_16","k":"rk","id":526,"to":2,"txt":"💎 庞岩怪 R0→R2","sub":"重练 139.3M · 25 糖"},{"uid":"act_17","k":"rk","id":250,"to":1,"txt":"💎 凤王 R0→R1","sub":"重练 64M · 4 糖"}]},{"num":2,"title":"地下 150F，解锁起源骑拉帝纳与暗黑酋雷姆","battles":35,"gems":29,"unlocks":[{"id":48701,"name":"骑拉帝纳（起源形态）"},{"id":64601,"name":"暗黑酋雷姆"}],"items":[{"uid":"act_44","k":"rk","id":64602,"to":1,"txt":"💎 焰白酋雷姆 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_51","k":"rk","id":484,"to":1,"txt":"💎 帕路奇亚 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_55","k":"rk","id":647,"to":1,"txt":"💎 凯路迪欧 R0→R1","sub":"重练 22.8M · 19 糖"},{"uid":"act_57","k":"rk","id":484,"to":2,"txt":"💎 帕路奇亚 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_58","k":"rk","id":250,"to":2,"txt":"💎 凤王 R1→R2","sub":"重练 29.6M · 21 糖"},{"uid":"act_62","k":"rk","id":64602,"to":3,"txt":"💎 焰白酋雷姆 R1→R3","sub":"重练 54.9M · 50 糖"},{"uid":"act_85","k":"man","txt":"🧊 方块首领 象牙猪 稳 5 阶","sub":""}]},{"num":3,"title":"购入地下第 4 槽，解锁火焰卡带，冲破地下 200F","battles":32,"gems":24,"unlocks":[{"id":64903,"name":"盖诺赛克特（火焰卡带）"}],"items":[{"uid":"act_87","k":"rk","id":484,"to":3,"txt":"💎 帕路奇亚 R2→R3","sub":"重练 32.9M · 25 糖"},{"uid":"act_88","k":"man","txt":"🧊 方块首领 河马兽 稳 5 阶","sub":""},{"uid":"act_89","k":"rk","id":589,"to":1,"txt":"💎 骑士蜗牛 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_94","k":"rk","id":382,"to":1,"txt":"💎 盖欧卡 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_97","k":"rk","id":64602,"to":4,"txt":"💎 焰白酋雷姆 R3→R4","sub":"重练 49.4M · 25 糖"},{"uid":"act_110","k":"man","txt":"⛏️ 购入地下第 4 槽","sub":"1000 真碎片 · 10→12 趟/日"},{"uid":"act_113","k":"man","txt":"⛏️ 地下冲层 → 200F","sub":""},{"uid":"act_114","k":"rk","id":383,"to":1,"txt":"💎 固拉多 R0→R1","sub":"重练 4.4M · 40 糖"},{"uid":"act_115","k":"rk","id":244,"to":2,"txt":"💎 炎帝 R0→R2","sub":"重练 36.6M · 50 糖"},{"uid":"act_116","k":"man","txt":"🌈 帕路奇亚 口味 无口味→+10.0%","sub":""},{"uid":"act_118","k":"man","txt":"🌈 帕路奇亚 口味 +10.0%→+16.2%","sub":""},{"uid":"act_119","k":"rk","id":250,"to":3,"txt":"💎 凤王 R2→R3","sub":"重练 32.9M · 25 糖"},{"uid":"act_127","k":"rk","id":409,"to":3,"txt":"💎 战槌龙 R2→R3","sub":"重练 32.9M · 25 糖"},{"uid":"act_128","k":"man","txt":"🧊 方块首领 麻麻鳗鱼王 稳 5 阶","sub":""},{"uid":"act_134","k":"man","txt":"⛏️ 地下冲层 → 200F","sub":""}]},{"num":4,"title":"焰白酋雷姆 R5，解锁水流卡带","battles":23,"gems":22,"unlocks":[{"id":64901,"name":"盖诺赛克特（水流卡带）"}],"items":[{"uid":"act_136","k":"rk","id":382,"to":2,"txt":"💎 盖欧卡 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_137","k":"man","txt":"🧊 方块首领 圈圈熊 稳 5 阶","sub":""},{"uid":"act_138","k":"man","txt":"🌈 帕路奇亚 口味 +16.2%→+20.0%","sub":""},{"uid":"act_141","k":"rk","id":64602,"to":5,"txt":"💎 焰白酋雷姆 R4→R5","sub":"重练 54.5M · 29 糖"},{"uid":"act_159","k":"rk","id":647,"to":2,"txt":"💎 凯路迪欧 R1→R2","sub":"重练 11.8M · 33 糖"},{"uid":"act_160","k":"rk","id":484,"to":4,"txt":"💎 帕路奇亚 R3→R4","sub":"重练 49.4M · 25 糖"},{"uid":"act_161","k":"rk","id":386,"to":1,"txt":"💎 代欧奇希斯 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_164","k":"rk","id":250,"to":4,"txt":"💎 凤王 R3→R4","sub":"重练 6.5M · 49 糖"}]},{"num":5,"title":"方块稳 5 阶 12/16，焰白酋雷姆满味","battles":15,"gems":11,"unlocks":[],"items":[{"uid":"act_167","k":"rk","id":383,"to":3,"txt":"💎 固拉多 R1→R3","sub":"重练 54.9M · 50 糖"},{"uid":"act_172","k":"rk","id":64601,"to":1,"txt":"💎 暗黑酋雷姆 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_173","k":"lv","id":445,"txt":"🍬 烈咬陆鲨 练到 Lv.100","sub":"9.8M 经验 · 25 糖"},{"uid":"act_174","k":"rk","id":445,"to":1,"txt":"💎 烈咬陆鲨 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_177","k":"rk","id":150,"to":1,"txt":"💎 超梦 R0→R1","sub":"重练 49.1M · 8 糖"},{"uid":"act_179","k":"man","txt":"🌈 焰白酋雷姆 口味 无口味→+10.0%","sub":""},{"uid":"act_183","k":"man","txt":"🌈 焰白酋雷姆 口味 +10.0%→+13.4%","sub":""},{"uid":"act_185","k":"rk","id":381,"to":3,"txt":"💎 拉帝欧斯 R0→R3","sub":"重练 76.1M · 70 糖"},{"uid":"act_186","k":"man","txt":"🧊 方块首领 铁掌力士 稳 5 阶","sub":""},{"uid":"act_187","k":"rk","id":249,"to":1,"txt":"💎 洛奇亚 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_188","k":"rk","id":464,"to":1,"txt":"💎 超甲狂犀 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_189","k":"man","txt":"🧊 方块首领 臭臭泥 稳 5 阶","sub":""},{"uid":"act_191","k":"rk","id":647,"to":3,"txt":"💎 凯路迪欧 R2→R3","sub":"重练 38.3M · 23 糖"},{"uid":"act_193","k":"rk","id":150,"to":2,"txt":"💎 超梦 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_194","k":"rk","id":245,"to":1,"txt":"💎 水君 R0→R1","sub":"重练 18.3M · 22 糖"},{"uid":"act_195","k":"man","txt":"🧊 方块首领 吞食兽 稳 5 阶","sub":""},{"uid":"act_196","k":"man","txt":"🌈 焰白酋雷姆 口味 +13.4%→+20.0%","sub":""}]},{"num":6,"title":"帕路奇亚 R5，精英联盟 25/25 全通","battles":14,"gems":10,"unlocks":[],"items":[{"uid":"act_199","k":"lv","id":103,"txt":"🍬 椰蛋树 练到 Lv.100","sub":"30.6M 经验 · 9 糖"},{"uid":"act_200","k":"rk","id":103,"to":1,"txt":"💎 椰蛋树 R0→R1","sub":"重练 28.2M · 16 糖"},{"uid":"act_209","k":"rk","id":486,"to":1,"txt":"💎 雷吉奇卡斯 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_211","k":"rk","id":484,"to":5,"txt":"💎 帕路奇亚 R4→R5","sub":"重练 74.1M · 25 糖"},{"uid":"act_212","k":"man","txt":"🧊 方块首领 吼鲸王 稳 5 阶","sub":""},{"uid":"act_217","k":"rk","id":644,"to":1,"txt":"💎 捷克罗姆 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_218","k":"rk","id":486,"to":2,"txt":"💎 雷吉奇卡斯 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_219","k":"rk","id":644,"to":2,"txt":"💎 捷克罗姆 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_220","k":"rk","id":494,"to":1,"txt":"💎 比克提尼 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_221","k":"rk","id":64601,"to":2,"txt":"💎 暗黑酋雷姆 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_222","k":"man","txt":"🌈 莱希拉姆 口味 无口味→+10.0%","sub":""},{"uid":"act_223","k":"man","txt":"🌈 莱希拉姆 口味 +10.0%→+20.0%","sub":""},{"uid":"act_224","k":"rk","id":643,"to":3,"txt":"💎 莱希拉姆 R2→R3","sub":"重练 32.9M · 25 糖"},{"uid":"act_225","k":"rk","id":382,"to":3,"txt":"💎 盖欧卡 R2→R3","sub":"重练 32.9M · 25 糖"}]},{"num":7,"title":"解锁闪电卡带，骑士蜗牛 R5","battles":33,"gems":13,"unlocks":[{"id":64902,"name":"盖诺赛克特（闪电卡带）"}],"items":[{"uid":"act_227","k":"rk","id":486,"to":3,"txt":"💎 雷吉奇卡斯 R2→R3","sub":"重练 32.9M · 25 糖"},{"uid":"act_228","k":"rk","id":64601,"to":3,"txt":"💎 暗黑酋雷姆 R2→R3","sub":"重练 32.9M · 25 糖"},{"uid":"act_229","k":"rk","id":589,"to":3,"txt":"💎 骑士蜗牛 R1→R3","sub":"重练 69.7M · 43 糖"},{"uid":"act_244","k":"rk","id":487,"to":1,"txt":"💎 骑拉帝纳 R0→R1","sub":"重练 14.6M · 25 糖"},{"uid":"act_245","k":"rk","id":589,"to":4,"txt":"💎 骑士蜗牛 R3→R4","sub":"重练 49.4M · 25 糖"},{"uid":"act_250","k":"rk","id":248,"to":2,"txt":"💎 班基拉斯 R1→R2","sub":"重练 22M · 25 糖"},{"uid":"act_253","k":"rk","id":643,"to":4,"txt":"💎 莱希拉姆 R3→R4","sub":"重练 8.6M · 46 糖"},{"uid":"act_254","k":"rk","id":150,"to":4,"txt":"💎 超梦 R2→R4","sub":"重练 82.3M · 50 糖"},{"uid":"act_256","k":"rk","id":248,"to":3,"txt":"💎 班基拉斯 R2→R3","sub":"重练 38.3M · 23 糖"},{"uid":"act_262","k":"man","txt":"🌈 凯路迪欧 口味 无口味→+10.0%","sub":""},{"uid":"act_263","k":"man","txt":"🌈 凯路迪欧 口味 +10.0%→+20.0%","sub":""},{"uid":"act_264","k":"rk","id":589,"to":5,"txt":"💎 骑士蜗牛 R4→R5","sub":"重练 74.1M · 25 糖"},{"uid":"act_272","k":"rk","id":48701,"to":1,"txt":"💎 骑拉帝纳（起源形态） R0→R1","sub":"重练 14.6M · 25 糖"}]}],"legends":[{"id":249,"name":"洛奇亚"},{"id":250,"name":"凤王"},{"id":384,"name":"烈空坐"},{"id":483,"name":"帝牙卢卡"},{"id":484,"name":"帕路奇亚"},{"id":487,"name":"骑拉帝纳"},{"id":643,"name":"莱希拉姆"},{"id":644,"name":"捷克罗姆"},{"id":382,"name":"盖欧卡"},{"id":383,"name":"固拉多"},{"id":486,"name":"雷吉奇卡斯"},{"id":646,"name":"酋雷姆"},{"id":251,"name":"时拉比"},{"id":485,"name":"席多蓝恩"},{"id":494,"name":"比克提尼"},{"id":645,"name":"土地云"},{"id":649,"name":"盖诺赛克特"},{"id":64501,"name":"土地云（灵兽形态）"},{"id":64801,"name":"美洛耶塔（舞步形态）"},{"id":144,"name":"急冻鸟"},{"id":145,"name":"闪电鸟"},{"id":244,"name":"炎帝"},{"id":245,"name":"水君"},{"id":638,"name":"勾帕路翁"},{"id":639,"name":"代拉基翁"},{"id":640,"name":"毕力吉翁"},{"id":647,"name":"凯路迪欧"},{"id":150,"name":"超梦"},{"id":151,"name":"梦幻"},{"id":381,"name":"拉帝欧斯"},{"id":385,"name":"基拉祈"},{"id":491,"name":"达克莱伊"},{"id":492,"name":"谢米"},{"id":49201,"name":"谢米（天空形态）"},{"id":146,"name":"火焰鸟"},{"id":377,"name":"雷吉洛克"},{"id":378,"name":"雷吉艾斯"},{"id":481,"name":"艾姆利多"},{"id":380,"name":"拉帝亚斯"},{"id":386,"name":"代欧奇希斯"},{"id":243,"name":"雷公"},{"id":482,"name":"亚克诺姆"},{"id":641,"name":"龙卷云"},{"id":642,"name":"雷电云"},{"id":64201,"name":"雷电云（灵兽形态）"}],"bench":[{"id":648,"name":"美洛耶塔"},{"id":379,"name":"雷吉斯奇鲁"},{"id":480,"name":"由克希"},{"id":488,"name":"克雷色利亚"},{"id":64101,"name":"龙卷云（灵兽形态）"}]};
