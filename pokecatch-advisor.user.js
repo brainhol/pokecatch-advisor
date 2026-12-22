@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 应对建议（只读版）
 // @namespace    pokecatch.stage.panel.readonly
-// @version      1.5.1
+// @version      1.5.2
 // @description  只读精简版：自动识别敌方（团体战/精英/地下通道/首领/关卡）并推荐应对阵容，不写存档、不自动操作、不外发数据。看到推荐后请手动在游戏 PC 换阵
 // @description  仅供学习交流，不得商用；数据版权归原作者，如有侵权请联系删除；运行依托篡改猴（Tampermonkey）
 // 声明：本脚本仅用于个人学习与研究，不提供任何游戏内作弊服务，也不修改游戏本身的战绩。
@@ -767,7 +767,7 @@
     re.style.cssText = 'background:#26374d;color:#cfe0f5;border:1px solid #3b5170;border-radius:6px;padding:4px 10px;cursor:pointer;font:12px system-ui';
     re.onclick = render;
     foot.appendChild(re);
-    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.5.1：不写存档 · 无自动操作 · 不外发数据'));
+    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.5.2：不写存档 · 无自动操作 · 不外发数据'));
     panel.appendChild(foot);
   }
 
@@ -808,9 +808,9 @@
       sec.appendChild(el('div', 'pcs-good', '当前六人已是最优 ✅'));
     } else {
       const d1 = el('div', 'pcs-note');
-      d1.innerHTML = `<span class="pcs-out">换下：</span>` + (outL.map(m => nameOf(m.id) + (m.shiny ? '✦' : '') + ' ' + m.level).join('、') || '（无）');
+      d1.innerHTML = `<span class="pcs-out">换下：</span>` + (outL.map(m => nameOf(m.id) + (m.shiny ? '✦' : '') + ' ' + m.level + (m.rank ? ' R' + m.rank : '')).join('、') || '（无）');
       const d2 = el('div', 'pcs-note');
-      d2.innerHTML = `<span class="pcs-in">换上：</span>` + (inL.map(m => nameOf(m.id) + (m.shiny ? '✦' : '') + ' ' + m.level).join('、') || '（无）');
+      d2.innerHTML = `<span class="pcs-in">换上：</span>` + (inL.map(m => nameOf(m.id) + (m.shiny ? '✦' : '') + ' ' + m.level + (m.rank ? ' R' + m.rank : '')).join('、') || '（无）');
       sec.appendChild(d1);
       sec.appendChild(d2);
       sec.appendChild(el('div', 'pcs-note', '⬆️ 请按「换上/换下」到游戏 PC 手动换阵'));
@@ -819,7 +819,7 @@
       const sp = species[p.m.id];
       const row = el('div', 'pcs-row');
       row.appendChild(el('span', 'pcs-pick', String(i + 1)));
-      const nm = el('span', 'pcs-l', `${sp[0]}${p.m.shiny ? '✦' : ''} ${p.m.level}`);
+      const nm = el('span', 'pcs-l', `${sp[0]}${p.m.shiny ? '✦' : ''} ${p.m.level}${p.m.rank ? ' R' + p.m.rank : ''}`);
       row.appendChild(nm);
       const tp = el('span', 'pcs-m');
       tp.innerHTML = sp[1].map(tchip).join('');
@@ -985,6 +985,7 @@
       const sp = CDATA.m[id];
       const [name, types, stats, base, pool] = sp;
       if (ownedBases && !ownedBases.has(base) && !ownedBases.has(+id)) continue;
+      const it = opts.inst ? (opts.inst.get(+id) || opts.inst.get(base)) : null;
       let best = null;
       for (const mv of pool) {
         let e = 0;
@@ -1005,7 +1006,8 @@
       // 生存权重：耐久 = HP×(防御+特防)/2，开根号缓和差距（地下通道 HP 继承 + 每10层守卫，纯输出走不远）
       const bulk = opts.survival ? Math.sqrt((stats[0] * (stats[2] + stats[4])) / 2000) : 1;
       const incAdj = opts.survival ? Math.max(inc, 0.25) : 1;
-      rows.push({ id: +id, name, types, best, inc, score: best.v * bulk / incAdj });
+      const train = it ? (Math.max(it.lv, 1) / 100) * Math.pow(1.15, it.rk || 0) * (it.shiny ? 1.1 : 1) : 1;
+      rows.push({ id: +id, name, types, best, inc, score: best.v * bulk / incAdj * train, inst: it });
     }
     rows.sort((a, b) => b.score - a.score);
     return rows.slice(0, n);
@@ -1024,7 +1026,7 @@
     const row = el('div', 'pcs-row');
     row.appendChild(el('span', 'pcs-pick', String(i + 1)));
     const nm = el('span', 'pcs-l');
-    nm.innerHTML = `${r.name} ${r.types.map(tchip).join('')}`;
+    nm.innerHTML = `${r.name}${r.inst ? (r.inst.shiny ? '✦' : '') + ' <span class="pcs-dim">Lv.' + r.inst.lv + (r.inst.rk ? ' R' + r.inst.rk : '') + '</span>' : ''} ${r.types.map(tchip).join('')}`;
     row.appendChild(nm);
     row.appendChild(el('span', 'pcs-m', `${mvZh} ${mv[2]}`));
     const m2 = el('span', 'pcs-m');
@@ -1056,7 +1058,7 @@
   const BLOC_GUIDE = {"143":{"name":"卡比兽","top":[{"ids":[534,286,68,214,539,297,64801,620,475,257],"step":7.43,"week":127},{"ids":[534,286,68,214,539,297,64801,620,475,639],"step":7.43,"week":127},{"ids":[534,286,68,214,539,297,64801,620,475,486],"step":7.71,"week":137},{"ids":[534,286,68,214,539,297,64801,620,475,500],"step":7.43,"week":127},{"ids":[534,286,68,214,539,297,64801,620,475,57],"step":7.43,"week":127}]},"217":{"name":"圈圈熊","top":[{"ids":[534,68,620,286,647,214,639,475,500,297],"step":8.43,"week":152},{"ids":[534,68,620,286,647,214,639,475,500,106],"step":8.43,"week":152},{"ids":[534,68,620,286,647,214,639,475,297,106],"step":8.29,"week":152},{"ids":[534,68,620,286,647,214,639,475,539,106],"step":8.5,"week":152},{"ids":[534,68,620,286,647,214,639,475,500,539],"step":8.5,"week":152}]},"463":{"name":"大舌舔","top":[{"ids":[534,286,68,214,647,539,620,297,475,639],"step":7.21,"week":119.5},{"ids":[534,286,68,214,647,539,620,297,475,106],"step":7.21,"week":119.5},{"ids":[534,286,68,214,647,539,620,64801,475,106],"step":7.14,"week":117},{"ids":[534,286,68,214,647,539,620,297,475,257],"step":7.21,"week":119.5},{"ids":[534,286,68,214,647,539,620,500,475,106],"step":7.14,"week":117}]},"631":{"name":"熔蚁兽","top":[{"ids":[382,409,484,185,383,464,567,369,526,248],"step":9.14,"week":152},{"ids":[382,409,484,185,383,464,567,369,647,248],"step":9.14,"week":152},{"ids":[382,409,484,185,383,464,567,369,526,321],"step":9,"week":152},{"ids":[382,409,484,185,383,464,567,369,526,593],"step":9,"week":152},{"ids":[382,409,484,185,383,464,567,369,321,248],"step":9.14,"week":152}]},"317":{"name":"吞食兽","top":[{"ids":[150,383,579,381,606,103,196,464,65,282],"step":7.29,"week":122},{"ids":[150,383,579,381,606,103,196,464,530,282],"step":7.29,"week":122},{"ids":[150,383,579,381,606,103,196,464,530,561],"step":7.29,"week":122},{"ids":[150,383,579,381,606,103,196,464,530,473],"step":7.5,"week":129.5},{"ids":[150,383,579,381,606,103,196,464,530,482],"step":7.21,"week":119.5}]},"89":{"name":"臭臭泥","top":[{"ids":[383,464,150,530,64501,445,389,473,386,76],"step":8.07,"week":149.5},{"ids":[383,464,150,530,64501,445,389,473,386,409],"step":8.14,"week":152},{"ids":[383,464,150,530,64501,445,389,473,386,623],"step":8,"week":147},{"ids":[383,464,150,530,64501,445,389,473,386,196],"step":8.07,"week":149.5},{"ids":[383,464,150,530,64501,445,389,473,386,381],"step":8.14,"week":152}]},"518":{"name":"梦梦蚀","top":[{"ids":[589,214,623,48701,354,248,359,409,430,464],"step":7,"week":112},{"ids":[589,214,623,48701,354,248,359,409,430,637],"step":6.86,"week":107},{"ids":[589,214,623,48701,354,248,359,409,430,625],"step":6.93,"week":109.5},{"ids":[589,214,623,48701,354,248,359,409,430,477],"step":7.14,"week":117},{"ids":[589,214,623,48701,354,248,359,625,430,464],"step":7.14,"week":117}]},"321":{"name":"吼鲸王","top":[{"ids":[103,49201,465,549,192,254,644,45,556,272],"step":7.36,"week":124.5},{"ids":[103,49201,465,549,192,254,644,470,556,45],"step":7.29,"week":122},{"ids":[103,49201,465,549,192,254,644,470,45,272],"step":7.36,"week":124.5},{"ids":[103,49201,465,549,192,254,644,470,407,272],"step":7.36,"week":124.5},{"ids":[103,49201,465,549,192,254,644,470,556,3],"step":7.21,"week":119.5}]},"71":{"name":"大食花","top":[{"ids":[64601,250,643,609,244,494,555,384,150,136],"step":10,"week":164},{"ids":[64601,250,643,609,244,494,555,384,150,430],"step":10.07,"week":165},{"ids":[64601,250,643,609,244,494,555,384,150,521],"step":10,"week":164},{"ids":[64601,250,643,609,244,494,555,384,150,157],"step":10.14,"week":166},{"ids":[64601,250,643,609,244,494,555,384,150,628],"step":10.07,"week":165}]},"450":{"name":"河马兽","top":[{"ids":[382,64602,103,332,465,549,556,484,49201,192],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,492],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,254],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,49201],"step":8.14,"week":152},{"ids":[382,64602,103,332,465,549,556,484,471,182],"step":8.14,"week":152}]},"306":{"name":"波士可多拉","top":[{"ids":[647,382,423,42301,484,448,483,150,80,279],"step":9.21,"week":153},{"ids":[647,382,423,42301,484,448,483,150,321,80],"step":9.29,"week":154},{"ids":[647,382,423,42301,484,448,483,150,321,279],"step":9.21,"week":153},{"ids":[647,382,423,42301,484,448,483,150,383,279],"step":9.21,"week":153},{"ids":[647,382,423,42301,484,448,483,150,321,368],"step":9.14,"week":152}]},"604":{"name":"麻麻鳗鱼王","top":[{"ids":[383,464,530,64501,445,389,473,623,76,409],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,76,232],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,553,409],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,76,553],"step":8.14,"week":152},{"ids":[383,464,530,64501,445,389,473,623,232,409],"step":8.14,"week":152}]},"473":{"name":"象牙猪","top":[{"ids":[382,146,6,250,465,103,647,484,534,637],"step":8.36,"week":152},{"ids":[382,146,6,250,465,103,647,484,534,492],"step":8.43,"week":152},{"ids":[382,146,6,250,465,103,647,80,534,637],"step":8.36,"week":152},{"ids":[382,146,6,250,465,103,647,484,368,637],"step":8.36,"week":152},{"ids":[382,146,6,250,465,103,647,484,365,637],"step":8.36,"week":152}]},"297":{"name":"铁掌力士","top":[{"ids":[150,386,384,250,196,381,606,579,521,282],"step":8.07,"week":149.5},{"ids":[150,386,384,250,196,381,606,579,521,628],"step":8.14,"week":152},{"ids":[150,386,384,250,196,381,606,579,521,65],"step":8.07,"week":149.5},{"ids":[150,386,384,250,196,381,606,65,521,628],"step":8.14,"week":152},{"ids":[150,386,384,250,196,381,606,579,521,103],"step":8.14,"week":152}]},"214":{"name":"赫拉克罗斯","top":[{"ids":[384,250,521,628,149,142,398,373,85,334],"step":10,"week":164},{"ids":[384,250,521,628,149,142,398,373,85,64501],"step":10,"week":164},{"ids":[384,250,521,628,149,142,398,373,64501,18],"step":10.14,"week":166},{"ids":[384,250,521,628,149,142,398,373,85,430],"step":9.71,"week":160},{"ids":[384,250,521,628,149,142,398,373,85,169],"step":10,"week":164}]},"279":{"name":"大嘴鸥","top":[{"ids":[462,64201,181,145,135,243,604,644,47903,26],"step":10.93,"week":177},{"ids":[462,64201,181,145,135,243,604,644,47902,26],"step":11,"week":178},{"ids":[462,64201,181,145,135,243,604,644,47904,26],"step":10.86,"week":176},{"ids":[462,64201,181,145,135,243,604,644,47905,26],"step":10.93,"week":177},{"ids":[462,64201,181,145,135,243,604,644,310,26],"step":10.79,"week":175}]}};
 
   // 超级石攻略数据（攻略站 mega-guide · 0.6.292）：8 个传说超级团战 + 42 石头获取渠道
-  const MEGA_GUIDE = {"raids":{"71501":{"name":"超级超梦 X","types":["psychic","fighting"],"zone":"华蓝洞窟","g1":"psychic","g2":"fighting","burst":"精神击破","stone":"超梦进化石 X","tips":[249,72821,655,518,671,700,282,637,628,521,715,576]},"73801":{"name":"超级拉帝亚斯","types":["dragon","psychic"],"zone":"南方孤岛","g1":"dragon","g2":"psychic","burst":"薄雾球","stone":"拉帝亚斯进化石","tips":[72821,483,589,655,376,212,282,615,518,691,248,635]},"73821":{"name":"原始盖欧卡","types":["water"],"zone":"觉醒祠堂","g1":"water","g2":"water","burst":"根源波动","stone":"靛蓝色宝珠","tips":[644,74601,154,709,598,706,673,3,70031,591,73,569]},"77191":{"name":"超级蒂安希","types":["rock","fairy"],"zone":"镜穴","g1":"rock","g2":"fairy","burst":"钻石风暴","stone":"蒂安希进化石","tips":[72081,385,376,530,598,601,34,208,625,3,591,589]},"71502":{"name":"超级超梦 Y","types":["psychic"],"zone":"华蓝洞窟","g1":"psychic","g2":"psychic","burst":"精神击破","stone":"超梦进化石 Y","tips":[250,589,73761,212,687,655,376,197,553,717,709,73021]},"73841":{"name":"超级烈空坐","types":["dragon","flying"],"zone":"天空柱","g1":"dragon","g2":"flying","burst":"画龙点睛","stone":"陨石","tips":[72481,483,699,713,614,526,248,584,615,569,282,703]},"73811":{"name":"超级拉帝欧斯","types":["dragon","psychic"],"zone":"南方孤岛","g1":"dragon","g2":"psychic","burst":"洁净光芒","stone":"拉帝欧斯进化石","tips":[72821,483,589,376,655,212,282,518,615,561,248,691]},"73831":{"name":"原始固拉多","types":["ground","fire"],"zone":"觉醒祠堂","g1":"ground","g2":"fire","burst":"断崖之剑","stone":"朱红色宝珠","tips":[70801,382,130,503,693,581,154,549,576,9,547,537]}},"stones":[{"key":"venusaurite","name":"妙蛙花进化石","mega":"超级妙蛙花","src":"剧情第86章Labo Platane自选；野外kanto·Forêt de Jade 1%（卡洛斯联盟后）"},{"key":"charizardite-x","name":"喷火龙进化石Ｘ","mega":"超级喷火龙 X","src":"剧情第86章Labo Platane自选；野外kanto·Route 3/Route 9 1%（卡洛斯联盟后）"},{"key":"charizardite-y","name":"喷火龙进化石Ｙ","mega":"超级喷火龙 Y","src":"剧情第86章Labo Platane自选；野外kanto·Route 3/Route 9 1%（卡洛斯联盟后）"},{"key":"blastoisinite","name":"水箭龟进化石","mega":"超级水箭龟","src":"剧情第86章Labo Platane自选；野外kanto·Pont Pépite/Route 1 1%（卡洛斯联盟后）"},{"key":"beedrillite","name":"大针蜂进化石","mega":"超级大针蜂","src":"野外kanto·Forêt de Jade 1%（卡洛斯联盟后）"},{"key":"pidgeotite","name":"大比鸟进化石","mega":"超级大比鸟","src":"章节团战·第1章Route 1()3%（卡洛斯联盟后）"},{"key":"alakazite","name":"胡地进化石","mega":"超级胡地","src":"游戏城推币机"},{"key":"slowbronite","name":"呆壳兽进化石","mega":"超级呆壳兽","src":"章节团战·第5章Route 12-13()3%（卡洛斯联盟后）"},{"key":"gengarite","name":"耿鬼进化石","mega":"超级耿鬼","src":"定点遭遇·Tour Pokémon 1%（卡洛斯联盟后）"},{"key":"kangaskhanite","name":"袋兽进化石","mega":"超级袋兽","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"pinsirite","name":"凯罗斯进化石","mega":"超级凯罗斯","src":"野外kanto·Parc Naturel/Parc Safari 1%（卡洛斯联盟后）"},{"key":"gyaradosite","name":"暴鲤龙进化石","mega":"超级暴鲤龙","src":"章节团战·第21章Lac Colère()3%（卡洛斯联盟后）"},{"key":"aerodactylite","name":"化石翼龙进化石","mega":"超级化石翼龙","src":"至尊晶洞开启 10%"},{"key":"ampharosite","name":"电龙进化石","mega":"超级电龙","src":"定点遭遇·Phare d'Oliville 1%（卡洛斯联盟后）"},{"key":"steelixite","name":"大钢蛇进化石","mega":"超级大钢蛇","src":"至尊晶洞开启 10%"},{"key":"scizorite","name":"巨钳螳螂进化石","mega":"超级巨钳螳螂","src":"野外johto·Parc Naturel 1%（卡洛斯联盟后）"},{"key":"heracronite","name":"赫拉克罗斯进化石","mega":"超级赫拉克罗斯","src":"野外johto·Route 33/Route 42 1%（卡洛斯联盟后）"},{"key":"houndoominite","name":"黑鲁加进化石","mega":"超级黑鲁加","src":"野外sinnoh·Rive du Lac Courage/Route 10 1%（卡洛斯联盟后）"},{"key":"tyranitarite","name":"班基拉斯进化石","mega":"超级班基拉斯","src":"剧情第96章Route Victoire自选；野外johto·Mont Argenté/Route 15 1%（卡洛斯联盟后）"},{"key":"sceptilite","name":"蜥蜴王进化石","mega":"超级蜥蜴王","src":"野外hoenn·Route 101/Route 119 1%（卡洛斯联盟后）"},{"key":"blazikenite","name":"火焰鸡进化石","mega":"超级火焰鸡","src":"野外hoenn·Routes 102-103 1%（卡洛斯联盟后）"},{"key":"swampertite","name":"巨沼怪进化石","mega":"超级巨沼怪","src":"野外hoenn·Route 104 1%（卡洛斯联盟后）"},{"key":"gardevoirite","name":"沙奈朵进化石","mega":"超级沙奈朵","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"sablenite","name":"勾魂眼进化石","mega":"超级勾魂眼","src":"至尊晶洞开启 10%"},{"key":"mawilite","name":"大嘴娃进化石","mega":"超级大嘴娃","src":"剧情第87章Cave Connecterre自选；野外hoenn·Grotte Granite/Grotte Origine 1%（卡洛斯联盟后）"},{"key":"aggronite","name":"波士可多拉进化石","mega":"超级波士可多拉","src":"野外hoenn·Grotte Granite 1%（卡洛斯联盟后）"},{"key":"medichamite","name":"恰雷姆进化石","mega":"超级恰雷姆","src":"定点遭遇·Sommet du Mont Mémoria 1%（卡洛斯联盟后）"},{"key":"manectite","name":"雷电兽进化石","mega":"超级雷电兽","src":"章节团战·第34章Route 110()3%（卡洛斯联盟后）"},{"key":"sharpedonite","name":"巨牙鲨进化石","mega":"超级巨牙鲨","src":"章节团战·第40章Route 124()3%（卡洛斯联盟后）"},{"key":"cameruptite","name":"喷火驼进化石","mega":"超级喷火驼","src":"定点遭遇·Route 112 1%（卡洛斯联盟后）"},{"key":"altarianite","name":"七夕青鸟进化石","mega":"超级七夕青鸟","src":"章节团战·第36章Route 114()3%（卡洛斯联盟后）"},{"key":"banettite","name":"诅咒娃娃进化石","mega":"超级诅咒娃娃","src":"定点遭遇·Sommet du Mont Mémoria 1%（卡洛斯联盟后）"},{"key":"absolite","name":"阿勃梭鲁进化石","mega":"超级阿勃梭鲁","src":"章节团战·第38章Route 120()3%（卡洛斯联盟后）"},{"key":"glalitite","name":"冰鬼护进化石","mega":"超级冰鬼护","src":"章节团战·第39章Sommet du Mont Mémoria()3%（卡洛斯联盟后）"},{"key":"salamencite","name":"暴飞龙进化石","mega":"超级暴飞龙","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"metagrossite","name":"巨金怪进化石","mega":"超级巨金怪","src":"孵化该家族宝可梦（卡洛斯联盟后）；孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"lopunnite","name":"长耳兔进化石","mega":"超级长耳兔","src":"野外sinnoh·Pré de Floraville/Square Paisible 1%（卡洛斯联盟后）"},{"key":"garchompite","name":"烈咬陆鲨进化石","mega":"超级烈咬陆鲨","src":"孵化该家族宝可梦（卡洛斯联盟后）"},{"key":"lucarionite","name":"路卡利欧进化石","mega":"超级路卡利欧","src":"剧情第90章Tour Maîtrise自选；章节团战·第90章Tour Maîtrise()3%（卡洛斯联盟后）"},{"key":"abomasite","name":"暴雪王进化石","mega":"超级暴雪王","src":"章节团战·第56章Route 216()3%（卡洛斯联盟后）"},{"key":"galladite","name":"艾路雷朵进化石","mega":"超级艾路雷朵","src":"定点遭遇·Route 209 1%（卡洛斯联盟后）"},{"key":"audinite","name":"差不多娃娃进化石","mega":"超级差不多娃娃","src":"孵化该家族宝可梦（卡洛斯联盟后）"}]};
+  const MEGA_GUIDE = {"raids":{"71501":{"name":"超级超梦 X","types":["psychic","fighting"],"zone":"华蓝洞窟","g1":"psychic","g2":"fighting","burst":"精神击破","stone":"超梦进化石 X","tips":[249,72821,655,518,671,700,282,637,628,521,715,576]},"73801":{"name":"超级拉帝亚斯","types":["dragon","psychic"],"zone":"南方孤岛","g1":"dragon","g2":"psychic","burst":"薄雾球","stone":"拉帝亚斯进化石","tips":[72821,483,589,655,376,212,282,615,518,691,248,635]},"73821":{"name":"原始盖欧卡","types":["water"],"zone":"觉醒祠堂","g1":"water","g2":"water","burst":"根源波动","stone":"靛蓝色宝珠","tips":[644,74601,154,709,598,706,673,3,70031,591,73,569]},"77191":{"name":"超级蒂安希","types":["rock","fairy"],"zone":"镜穴","g1":"rock","g2":"fairy","burst":"钻石风暴","stone":"蒂安希进化石","tips":[72081,385,376,530,598,601,34,208,625,3,591,589]},"71502":{"name":"超级超梦 Y","types":["psychic"],"zone":"华蓝洞窟","g1":"psychic","g2":"psychic","burst":"精神击破","stone":"超梦进化石 Y","tips":[250,589,73761,212,687,655,376,197,553,717,709,73021]},"73841":{"name":"超级烈空坐","types":["dragon","flying"],"zone":"天空柱","g1":"dragon","g2":"flying","burst":"画龙点睛","stone":"陨石","tips":[72481,483,699,713,614,526,248,584,615,569,282,703]},"73811":{"name":"超级拉帝欧斯","types":["dragon","psychic"],"zone":"南方孤岛","g1":"dragon","g2":"psychic","burst":"洁净光芒","stone":"拉帝欧斯进化石","tips":[72821,483,589,376,655,212,282,518,615,561,248,691]},"73831":{"name":"原始固拉多","types":["ground","fire"],"zone":"觉醒祠堂","g1":"ground","g2":"fire","burst":"断崖之剑","stone":"朱红色宝珠","tips":[70801,382,130,503,693,581,154,549,576,9,547,537]}},"stones":[{"key":"venusaurite","name":"妙蛙花进化石","mega":"超级妙蛙花","srcs":[{"c":"story","ch":86,"loc":"Labo Platane"},{"c":"wild","ch":1,"reg":"kanto","loc":"Forêt de Jade","kalos":1},{"c":"wild","ch":8,"reg":"kanto","loc":"Forêt de Jade","kalos":1}]},{"key":"charizardite-x","name":"喷火龙进化石Ｘ","mega":"超级喷火龙 X","srcs":[{"c":"story","ch":86,"loc":"Labo Platane"},{"c":"wild","ch":2,"reg":"kanto","loc":"Route 3","kalos":1},{"c":"wild","ch":4,"reg":"kanto","loc":"Route 9","kalos":1}]},{"key":"charizardite-y","name":"喷火龙进化石Ｙ","mega":"超级喷火龙 Y","srcs":[{"c":"story","ch":86,"loc":"Labo Platane"},{"c":"wild","ch":2,"reg":"kanto","loc":"Route 3","kalos":1},{"c":"wild","ch":4,"reg":"kanto","loc":"Route 9","kalos":1}]},{"key":"blastoisinite","name":"水箭龟进化石","mega":"超级水箭龟","srcs":[{"c":"story","ch":86,"loc":"Labo Platane"},{"c":"wild","ch":1,"reg":"kanto","loc":"Route 1","kalos":1},{"c":"wild","ch":2,"reg":"kanto","loc":"Pont Pépite","kalos":1},{"c":"wild","ch":8,"reg":"kanto","loc":"Route 1","kalos":1}]},{"key":"beedrillite","name":"大针蜂进化石","mega":"超级大针蜂","srcs":[{"c":"wild","ch":1,"reg":"kanto","loc":"Forêt de Jade","kalos":1},{"c":"wild","ch":8,"reg":"kanto","loc":"Forêt de Jade","kalos":1}]},{"key":"pidgeotite","name":"大比鸟进化石","mega":"超级大比鸟","srcs":[{"c":"raid","ch":1,"loc":"Route 1","w":"","kalos":1}]},{"key":"alakazite","name":"胡地进化石","mega":"超级胡地","srcs":[{"c":"casino","kalos":1}]},{"key":"slowbronite","name":"呆壳兽进化石","mega":"超级呆壳兽","srcs":[{"c":"raid","ch":5,"loc":"Route 12-13","w":"","kalos":1}]},{"key":"gengarite","name":"耿鬼进化石","mega":"超级耿鬼","srcs":[{"c":"spot","ch":5,"reg":"kanto","loc":"Tour Pokémon","kalos":1}]},{"key":"kangaskhanite","name":"袋兽进化石","mega":"超级袋兽","srcs":[{"c":"hatch","kalos":1}]},{"key":"pinsirite","name":"凯罗斯进化石","mega":"超级凯罗斯","srcs":[{"c":"wild","ch":5,"reg":"kanto","loc":"Parc Safari","kalos":1},{"c":"wild","ch":18,"reg":"johto","loc":"Parc Naturel","kalos":1},{"c":"wild","ch":39,"reg":"hoenn","loc":"Parc Safari","kalos":1}]},{"key":"gyaradosite","name":"暴鲤龙进化石","mega":"超级暴鲤龙","srcs":[{"c":"raid","ch":21,"loc":"Lac Colère","w":"","kalos":1}]},{"key":"aerodactylite","name":"化石翼龙进化石","mega":"超级化石翼龙","srcs":[{"c":"geode","kalos":1}]},{"key":"ampharosite","name":"电龙进化石","mega":"超级电龙","srcs":[{"c":"spot","ch":20,"reg":"johto","loc":"Phare d'Oliville","kalos":1}]},{"key":"steelixite","name":"大钢蛇进化石","mega":"超级大钢蛇","srcs":[{"c":"geode","kalos":1}]},{"key":"scizorite","name":"巨钳螳螂进化石","mega":"超级巨钳螳螂","srcs":[{"c":"wild","ch":18,"reg":"johto","loc":"Parc Naturel","kalos":1}]},{"key":"heracronite","name":"赫拉克罗斯进化石","mega":"超级赫拉克罗斯","srcs":[{"c":"wild","ch":16,"reg":"johto","loc":"Route 33","kalos":1},{"c":"wild","ch":21,"reg":"johto","loc":"Route 42","kalos":1}]},{"key":"houndoominite","name":"黑鲁加进化石","mega":"超级黑鲁加","srcs":[{"c":"wild","ch":53,"reg":"sinnoh","loc":"Rive du Lac Courage/Route 214","kalos":1},{"c":"wild","ch":89,"reg":"kalos","loc":"Route 10/Route 11","kalos":1},{"c":"wild","ch":91,"reg":"kalos","loc":"Route 13/Route 13 (nord)","kalos":1},{"c":"wild","ch":93,"reg":"kalos","loc":"Route 16","kalos":1},{"c":"wild","ch":96,"reg":"kalos","loc":"Route 21","kalos":1}]},{"key":"tyranitarite","name":"班基拉斯进化石","mega":"超级班基拉斯","srcs":[{"c":"story","ch":96,"loc":"Route Victoire"},{"c":"wild","ch":31,"reg":"johto","loc":"Mont Argenté/Sommet","kalos":1},{"c":"wild","ch":84,"reg":"unova","loc":"Route 15","kalos":1},{"c":"wild","ch":95,"reg":"kalos","loc":"Route 18","kalos":1},{"c":"wild","ch":102,"reg":"kalos","loc":"Safari des Amis","kalos":1}]},{"key":"sceptilite","name":"蜥蜴王进化石","mega":"超级蜥蜴王","srcs":[{"c":"wild","ch":32,"reg":"hoenn","loc":"Route 101","kalos":1},{"c":"wild","ch":38,"reg":"hoenn","loc":"Route 119","kalos":1}]},{"key":"blazikenite","name":"火焰鸡进化石","mega":"超级火焰鸡","srcs":[{"c":"wild","ch":32,"reg":"hoenn","loc":"Routes 102-103","kalos":1}]},{"key":"swampertite","name":"巨沼怪进化石","mega":"超级巨沼怪","srcs":[{"c":"wild","ch":32,"reg":"hoenn","loc":"Route 104","kalos":1},{"c":"wild","ch":37,"reg":"hoenn","loc":"Route 104","kalos":1}]},{"key":"gardevoirite","name":"沙奈朵进化石","mega":"超级沙奈朵","srcs":[{"c":"hatch","kalos":1}]},{"key":"sablenite","name":"勾魂眼进化石","mega":"超级勾魂眼","srcs":[{"c":"geode","kalos":1}]},{"key":"mawilite","name":"大嘴娃进化石","mega":"超级大嘴娃","srcs":[{"c":"story","ch":87,"loc":"Cave Connecterre"},{"c":"wild","ch":33,"reg":"hoenn","loc":"Grotte Granite","kalos":1},{"c":"wild","ch":42,"reg":"hoenn","loc":"Grotte Origine","kalos":1},{"c":"wild","ch":43,"reg":"hoenn","loc":"Route Victoire","kalos":1},{"c":"wild","ch":88,"reg":"kalos","loc":"Grotte Étincelante","kalos":1},{"c":"wild","ch":102,"reg":"kalos","loc":"Safari des Amis","kalos":1}]},{"key":"aggronite","name":"波士可多拉进化石","mega":"超级波士可多拉","srcs":[{"c":"wild","ch":33,"reg":"hoenn","loc":"Grotte Granite","kalos":1}]},{"key":"medichamite","name":"恰雷姆进化石","mega":"超级恰雷姆","srcs":[{"c":"spot","ch":39,"reg":"hoenn","loc":"Sommet du Mont Mémoria","kalos":1}]},{"key":"manectite","name":"雷电兽进化石","mega":"超级雷电兽","srcs":[{"c":"raid","ch":34,"loc":"Route 110","w":"","kalos":1}]},{"key":"sharpedonite","name":"巨牙鲨进化石","mega":"超级巨牙鲨","srcs":[{"c":"raid","ch":40,"loc":"Route 124","w":"","kalos":1}]},{"key":"cameruptite","name":"喷火驼进化石","mega":"超级喷火驼","srcs":[{"c":"spot","ch":35,"reg":"hoenn","loc":"Route 112","kalos":1}]},{"key":"altarianite","name":"七夕青鸟进化石","mega":"超级七夕青鸟","srcs":[{"c":"raid","ch":36,"loc":"Route 114","w":"","kalos":1}]},{"key":"banettite","name":"诅咒娃娃进化石","mega":"超级诅咒娃娃","srcs":[{"c":"spot","ch":39,"reg":"hoenn","loc":"Sommet du Mont Mémoria","kalos":1}]},{"key":"absolite","name":"阿勃梭鲁进化石","mega":"超级阿勃梭鲁","srcs":[{"c":"raid","ch":38,"loc":"Route 120","w":"","kalos":1}]},{"key":"glalitite","name":"冰鬼护进化石","mega":"超级冰鬼护","srcs":[{"c":"raid","ch":39,"loc":"Sommet du Mont Mémoria","w":"","kalos":1}]},{"key":"salamencite","name":"暴飞龙进化石","mega":"超级暴飞龙","srcs":[{"c":"hatch","kalos":1}]},{"key":"metagrossite","name":"巨金怪进化石","mega":"超级巨金怪","srcs":[{"c":"hatch","kalos":1},{"c":"hatch","kalos":1}]},{"key":"lopunnite","name":"长耳兔进化石","mega":"超级长耳兔","srcs":[{"c":"wild","ch":50,"reg":"sinnoh","loc":"Pré de Floraville","kalos":1},{"c":"wild","ch":51,"reg":"sinnoh","loc":"Square Paisible","kalos":1}]},{"key":"garchompite","name":"烈咬陆鲨进化石","mega":"超级烈咬陆鲨","srcs":[{"c":"hatch","kalos":1}]},{"key":"lucarionite","name":"路卡利欧进化石","mega":"超级路卡利欧","srcs":[{"c":"story","ch":90,"loc":"Tour Maîtrise"},{"c":"raid","ch":90,"loc":"Tour Maîtrise","w":"","kalos":1}]},{"key":"abomasite","name":"暴雪王进化石","mega":"超级暴雪王","srcs":[{"c":"raid","ch":56,"loc":"Route 216","w":"","kalos":1}]},{"key":"galladite","name":"艾路雷朵进化石","mega":"超级艾路雷朵","srcs":[{"c":"spot","ch":52,"reg":"sinnoh","loc":"Route 209","kalos":1}]},{"key":"audinite","name":"差不多娃娃进化石","mega":"超级差不多娃娃","srcs":[{"c":"hatch","kalos":1}]}]};
 
   // 起点建议（学习远征榜）：终点≈纪录±10 与起点无关；低于起点的层无奖励；深起点拿晶洞加成但丢金币
   function ugAdvice(save) {
@@ -1080,10 +1082,16 @@
     if (!foes.length) return;
 
     const owned = new Set();
+    const inst = new Map();
     ((save && save.mons) || []).forEach(m => {
       owned.add(m.id);
       const sp = CDATA.m[String(m.id)];
       if (sp) owned.add(sp[3]);
+      const cand = { lv: m.level || 0, rk: m.rank || 0, shiny: !!m.shiny };
+      for (const k of [m.id, sp ? sp[3] : m.id]) {
+        const cur = inst.get(k);
+        if (!cur || cand.lv * Math.pow(1.15, cand.rk) > cur.lv * Math.pow(1.15, cur.rk)) inst.set(k, cand);
+      }
     });
 
     for (const foe of foes) {
@@ -1109,7 +1117,7 @@
         sec.appendChild(el('div', 'pcs-note', '🎁 每 5 层一批经验糖 · 第 10 层起每 10 层 5 颗神奇糖果（每日上限 25 颗）'));
       }
       const opts = ug ? { avg: true, survival: true } : candy ? { survival: true } : undefined;
-      const mine = counterTop(foe.sets, owned, 6, opts);
+      const mine = counterTop(foe.sets, owned, 6, Object.assign({ inst }, opts));
       const t1 = el('div', 'pcs-t');
       t1.textContent = '✅ 我现有的最强应对' + (ug ? '（含生存权重）' : '');
       sec.appendChild(t1);
@@ -1227,77 +1235,66 @@
 
 
 
-  // ---------- 超级石收集（v1.5，读 .gm-panel 格子状态，纯只读） ----------
+  // ---------- 超级石收集（v1.5.2，存档 save.mega 驱动，全页面显示） ----------
   function renderMegaStones(save) {
     const old = document.getElementById('pcs-stones');
     if (old) old.remove();
-    const gm = document.querySelector('.gm-panel');
-    if (!gm || !visOf(gm)) return;
-    const grids = [...gm.querySelectorAll('.gm-grid')];
-    if (!grids.length) return;
-    const keyOf = c => {
-      const img = c.querySelector('img');
-      const m = img && (img.getAttribute('src') || '').match(/items\/([a-z0-9-]+)\.png/i);
-      return m ? m[1] : null;
-    };
-    const legNames = {};
-    for (const r of Object.values(MEGA_GUIDE.raids)) legNames[r.stone] = r.name;
-    const LEG_KEYS = ['mewtwonite-x', 'mewtwonite-y', 'latiasite', 'latiosite', 'blue-orb', 'red-orb', 'meteorite', 'diancite'];
-    const owned = [], missing = [], missLeg = [];
-    let legOwned = 0;
-    grids.forEach((g, gi) => {
-      [...g.querySelectorAll('.gm-cell')].forEach(c => {
-        const key = keyOf(c);
-        if (!key) return;
-        const has = !c.classList.contains('unknown');
-        const info = MEGA_GUIDE.stones.find(x => x.key === key);
-        if (gi === 0) {
-          if (has) owned.push(info || { name: key, mega: '', src: '' });
-          else if (info) missing.push(info);
-        } else {
-          const stoneName = info ? info.name : key;
-          const megaName = legNames[stoneName] || '';
-          if (has) legOwned++;
-          else missLeg.push({ name: stoneName, mega: megaName });
-        }
-      });
-    });
-    if (!owned.length && !missing.length && !legOwned && !missLeg.length) return;
+    const mg = save && save.mega;
+    if (!mg) return;
+    const g = mg.g || {}, shy = mg.s || {};
+    const ownedN = Object.keys(g).length, ownedS = Object.keys(shy).length;
+    if (!ownedN && !ownedS) return;
+    const LEG = [['mewtwonite-x', 71501], ['mewtwonite-y', 71502], ['latiasite', 73801], ['latiosite', 73811],
+                 ['blue-orb', 73821], ['red-orb', 73831], ['meteorite', 73841], ['diancite', 77191]];
+    const ownedLeg = LEG.filter(([k]) => g[k] || shy[k]).length;
+    const missing = MEGA_GUIDE.stones.filter(x => !g[x.key] && !shy[x.key]);
+    const missLeg = LEG.filter(([k]) => !(g[k] || shy[k]));
     const sec = el('div', 'pcs-sec');
     sec.id = 'pcs-stones';
     sec.appendChild(el('div', 'pcs-t', '🔮 超级石收集'));
-    const shinyM = (gm.textContent || '').match(/异色\s*(\d+)\s*\/\s*42/);
-    sec.appendChild(el('div', '', '已拥有 ' + owned.length + ' / 42' +
-      (shinyM ? ' · 异色 ' + shinyM[1] + ' / 42' : '') +
-      ' · 传说石 ' + legOwned + ' / 8'));
-    if (missing.length || missLeg.length) {
-      const det = document.createElement('details');
-      det.className = 'pcs-ugref';
-      const sm = document.createElement('summary');
-      sm.textContent = '📥 未拥有 ' + (missing.length + missLeg.length) + ' 枚 · 获取指引';
-      det.appendChild(sm);
-      const groups = {};
-      missing.forEach(mInfo => {
-        const g = (mInfo.src.match(/^[^·第0-9]+/) || ['其他'])[0].replace(/[0-9].*$/, '') || '其他';
-        (groups[g] = groups[g] || []).push(mInfo);
-      });
-      for (const [g, arr] of Object.entries(groups)) {
-        det.appendChild(el('div', 'pcs-note', '▸ ' + g));
-        arr.forEach(mInfo => {
-          det.appendChild(el('div', 'pcs-note', '　' + mInfo.name + '（' + mInfo.mega + '）— ' + mInfo.src));
-        });
-      }
-      if (missLeg.length) {
-        det.appendChild(el('div', 'pcs-note', '▸ 传说石（每周二传说超级团体战轮换）'));
-        missLeg.forEach(mInfo => {
-          det.appendChild(el('div', 'pcs-note', '　' + mInfo.name + (mInfo.mega ? '（' + mInfo.mega + '）' : '') + ' — 打对应至尊团战 1/2/4/5 阶拿宝石'));
-        });
-      }
-      det.appendChild(el('div', 'pcs-note', '来源：攻略站 mega-guide（0.6.292）· 剧情自选和野外定点都在卡洛斯联盟后'));
-      sec.appendChild(det);
-    } else {
+    sec.appendChild(el('div', '', '普通 ' + ownedN + ' / 42 · 异色 ' + ownedS + ' / 42 · 传说石 ' + ownedLeg + ' / 8'));
+    if (!missing.length && !missLeg.length) {
       sec.appendChild(el('div', 'pcs-good', '50 枚全收集 ✅'));
+      panel.appendChild(sec);
+      return;
     }
+    const det = document.createElement('details');
+    det.className = 'pcs-ugref';
+    const sm = document.createElement('summary');
+    sm.textContent = '📥 未拥有 ' + (missing.length + missLeg.length) + ' 枚 · 获取指引（章节=游戏里的章数）';
+    det.appendChild(sm);
+    const CH_LBL = [['story', '📖 剧情自选（到章节必拿）'], ['wild', '🌿 野外定点 1%（刷该地点的野怪）'],
+                    ['raid', '⚔️ 章节团战 3%（章节里找天气团战乱入）'], ['spot', '📍 定点遭遇 1%（特定地点带队触发）'],
+                    ['geode', '💠 至尊晶洞（地下 150 层起）'], ['casino', '🎰 游戏城推币机'], ['hatch', '🥚 培育屋孵化']];
+    const fmtSrc = x => {
+      const bits = [];
+      for (const c of x.srcs) {
+        if (c.c === 'story') bits.push('第' + c.ch + '章' + (c.loc ? ' · ' + c.loc : ''));
+        else if (c.c === 'wild') bits.push('第' + c.ch + '章 ' + (REGION_CN[c.reg] || c.reg || '') + ' ' + c.loc);
+        else if (c.c === 'raid') bits.push('第' + c.ch + '章 ' + c.loc + (c.w ? ' · ' + c.w : ''));
+        else if (c.c === 'spot') bits.push('第' + c.ch + '章 ' + (REGION_CN[c.reg] || c.reg || '') + ' ' + c.loc);
+      }
+      return bits.join(' 或 ');
+    };
+    for (const [ck, lbl] of CH_LBL) {
+      const arr = missing.filter(x => x.srcs.some(c => c.c === ck));
+      if (!arr.length) continue;
+      det.appendChild(el('div', 'pcs-note', '▸ ' + lbl));
+      arr.forEach(x => {
+        const kalos = x.srcs.some(c => c.kalos);
+        det.appendChild(el('div', 'pcs-note', '　' + x.name + '（' + x.mega + '）' +
+          (fmtSrc(x) ? ' — ' + fmtSrc(x) : '') + (kalos ? ' · 需卡洛斯联盟' : '')));
+      });
+    }
+    if (missLeg.length) {
+      det.appendChild(el('div', 'pcs-note', '▸ 👑 传说石（每周二传说超级团体战轮换，1/2/4/5 阶给宝石）'));
+      missLeg.forEach(([k, foeId]) => {
+        const r = MEGA_GUIDE.raids[String(foeId)];
+        det.appendChild(el('div', 'pcs-note', '　' + (r ? r.stone + '（' + r.name + '）— ' + r.zone : k)));
+      });
+    }
+    det.appendChild(el('div', 'pcs-note', '来源：攻略站 mega-guide（0.6.292）'));
+    sec.appendChild(det);
     panel.appendChild(sec);
   }
 
