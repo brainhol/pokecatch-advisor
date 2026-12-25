@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeCatch 应对建议（只读版）
 // @namespace    pokecatch.stage.panel.readonly
-// @version      1.5.2
+// @version      1.5.3
 // @description  只读精简版：自动识别敌方（团体战/精英/地下通道/首领/关卡）并推荐应对阵容，不写存档、不自动操作、不外发数据。看到推荐后请手动在游戏 PC 换阵
 // @description  仅供学习交流，不得商用；数据版权归原作者，如有侵权请联系删除；运行依托篡改猴（Tampermonkey）
 // 声明：本脚本仅用于个人学习与研究，不提供任何游戏内作弊服务，也不修改游戏本身的战绩。
@@ -760,6 +760,7 @@
     panel.appendChild(head);
     try { renderEnemy(save); } catch (e) {}
     try { renderMegaStones(save); } catch (e) {}
+    try { renderShiny(save); } catch (e) {}
     try { renderChapter(save); } catch (e) {}
     try { renderRoute(save); } catch (e) {}
     const foot = el('div', 'pcs-sec');
@@ -767,7 +768,7 @@
     re.style.cssText = 'background:#26374d;color:#cfe0f5;border:1px solid #3b5170;border-radius:6px;padding:4px 10px;cursor:pointer;font:12px system-ui';
     re.onclick = render;
     foot.appendChild(re);
-    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.5.2：不写存档 · 无自动操作 · 不外发数据'));
+    foot.appendChild(el('span', 'pcs-note', '　只读版 v1.5.3：不写存档 · 无自动操作 · 不外发数据'));
     panel.appendChild(foot);
   }
 
@@ -1296,6 +1297,86 @@
     det.appendChild(el('div', 'pcs-note', '来源：攻略站 mega-guide（0.6.292）'));
     sec.appendChild(det);
     panel.appendChild(sec);
+  }
+
+  // ---------- 异色预测（v1.5.3，复刻 MegaRoute 的确定性序列推算，纯只读） ----------
+  const SHINY_REF = {"chMax":{"0":151,"1":151,"2":151,"3":151,"4":151,"5":151,"6":151,"7":151,"8":151,"9":151,"10":151,"11":151,"12":151,"13":151,"14":251,"15":251,"16":251,"17":251,"18":251,"19":251,"20":251,"21":251,"22":251,"23":251,"24":251,"25":251,"26":251,"27":251,"28":251,"29":251,"30":251,"31":386,"32":386,"33":386,"34":386,"35":386,"36":386,"37":386,"38":386,"39":386,"40":386,"41":386,"42":386,"43":386,"44":386,"45":386,"46":386,"47":386,"48":493,"49":493,"50":493,"51":493,"52":493,"53":493,"54":493,"55":493,"56":493,"57":493,"58":493,"59":493,"60":493,"61":493,"62":493,"63":493,"64":493,"65":493,"66":649,"67":649,"68":649,"69":649,"70":649,"71":649,"72":649,"73":649,"74":649,"75":649,"76":649,"77":649,"78":649,"79":649,"80":649,"81":649,"82":649,"83":649,"84":721,"85":721,"86":721,"87":721,"88":721,"89":721,"90":721,"91":721,"92":721,"93":721,"94":721,"95":721,"96":721,"97":721,"98":721,"99":721,"100":721,"101":721},"forms":[[35101,351],[35102,351],[35103,351],[38601,386],[38602,386],[38603,386],[41201,412],[41202,412],[41301,413],[41302,413],[42201,422],[42301,423],[47901,479],[47902,479],[47903,479],[47904,479],[47905,479],[48701,487],[49201,492],[49301,493],[49302,493],[49303,493],[49304,493],[49305,493],[49306,493],[49307,493],[49308,493],[49309,493],[49310,493],[49311,493],[49312,493],[49313,493],[49314,493],[49315,493],[49316,493],[49317,493],[64601,646],[64602,646],[64101,641],[64201,642],[64501,645],[64801,648],[58501,585],[58601,586],[58502,585],[58602,586],[58503,585],[58603,586],[64901,649],[64902,649],[64903,649],[64904,649],[72001,720],[52101,521],[59201,592],[59301,593],[66801,668],[67801,678],[66901,669],[67001,670],[67101,671],[66902,669],[67002,670],[67102,671],[66903,669],[67003,670],[67103,671],[66904,669],[67004,670],[67104,671],[71001,710],[71101,711],[71002,710],[71102,711],[71003,710],[71103,711],[66601,666],[66602,666],[66603,666],[66604,666],[66605,666],[66606,666],[66607,666],[66608,666],[66609,666],[66610,666],[66611,666],[66612,666],[66613,666],[66614,666],[66615,666],[66616,666],[66617,666],[66618,666],[66619,666],[67601,676],[67602,676],[67603,676],[67604,676],[67605,676],[67606,676],[67607,676],[67608,676],[67609,676],[17201,172],[42101,421],[55001,550],[55501,555],[68101,681]],"berries":{"razz-berry":[1.25,null,null],"golden-razz-berry":[1.5,null,null],"cheri-berry":[1,null,"common"],"bluk-berry":[2,"uncommon",null],"nanab-berry":[2,"rare",null],"enigma-berry":[3,null,null],"pinap-berry":[1.25,null,null],"lansat-berry":[1.25,null,null],"starf-berry":[2,null,null],"rowap-berry":[2,null,null],"pomeg-berry":[2,null,null]},"shine":0.00048828125};
+  function shinyRoll(profile, index) {
+    const input = profile + '|wild|' + index + '|0';
+    let a = 890586138, b = -2138149181;
+    for (let i = 0; i < input.length; i++) {
+      const c = input.charCodeAt(i);
+      a = Math.imul(c ^ a, 2654435761);
+      b = Math.imul(c ^ b, 1597334677);
+    }
+    const mix = (x, y) => Math.imul(x ^ (x >>> 16), 2246822507) ^ Math.imul(y ^ (y >>> 13), 3266489909);
+    a = mix(a, b); b = mix(b, a);
+    return ((b & 0x1fffff) * 4294967296 + (a >>> 0)) / 9007199254740992;
+  }
+  function shinyInfo(save) {
+    const t = save && save.trainer;
+    if (!t || t.since == null || t.id == null) return null;
+    const k = save.wildN ?? (save.stats && save.stats.battles);
+    if (!Number.isSafeInteger(k) || k < 0) return null;
+    const maxId = SHINY_REF.chMax[String(save.adv && save.adv.chapter)];
+    if (!maxId) return null;
+    const order = [151, 251, 386, 493, 649, 721];
+    const idx = order.indexOf(maxId);
+    const prev = idx >= 0 ? [0, 151, 251, 386, 493, 649][idx] : 0;
+    const dex = save.dex || {};
+    let complete = true;
+    for (let i = prev + 1; i <= maxId; i++) {
+      if (!dex[i] && !SHINY_REF.forms.some(f => f[1] === i && dex[f[0]])) { complete = false; break; }
+    }
+    const now = Date.now();
+    const b = save.buffs && save.buffs.shiny;
+    const linked = b && b.side === 'from' && save.link && save.link.side === 'to';
+    const mult = (b && b.until > now && !linked) ? ((SHINY_REF.berries[b.key] || [1])[0] || 1) : 1;
+    const base = SHINY_REF.shine * (complete ? 2 : 1);
+    const rate = base * mult;
+    const profile = t.since + ':' + t.id;
+    const LIM = 200000;
+    let next = 0, star = 0;
+    const after = [];
+    for (let i = k + 1; i <= k + LIM && (!next || after.length < 2 || (!star && mult === 1)); i++) {
+      const r = shinyRoll(profile, i);
+      const d = i - k;
+      if (r < rate) { if (!next) next = d; else if (after.length < 2) after.push(d); }
+      else if (mult === 1 && !star && r < base * 2) star = d;
+    }
+    return { rate, complete, mult, next, after, star, lim: LIM };
+  }
+  function renderShiny(save) {
+    const old = document.getElementById('pcs-shiny');
+    const info = shinyInfo(save);
+    if (!info) { if (old) old.remove(); return; }
+    const sec = old || el('div', 'pcs-sec');
+    sec.id = 'pcs-shiny';
+    sec.textContent = '';
+    sec.appendChild(el('div', 'pcs-t', '✨ 异色预测'));
+    const bits = ['当前概率 1/' + Math.round(1 / info.rate) + (info.complete ? '（图鉴翻倍）' : '')];
+    if (info.mult > 1) bits.push('星桃果生效中');
+    sec.appendChild(el('div', '', bits.join(' · ')));
+    if (info.next) {
+      sec.appendChild(el('div', 'pcs-good', '下一只异色：还有 ' + info.next + ' 场野外遭遇'));
+      if (info.after.length) sec.appendChild(el('div', 'pcs-note', '之后：' + info.after.join(' 场 · ') + ' 场'));
+    } else {
+      sec.appendChild(el('div', 'pcs-note', info.lim + ' 场内未命中（概率事件，仅供参考）'));
+    }
+    if (info.star) sec.appendChild(el('div', 'pcs-warn', '⭐ 第 ' + info.star + ' 场前吃星桃果可变异色'));
+    if (!old) {
+      const stones = document.getElementById('pcs-stones');
+      if (stones && stones.nextSibling) panel.insertBefore(sec, stones.nextSibling);
+      else panel.appendChild(sec);
+    }
+  }
+  if (!globalThis.__pcsShinyTimer) {
+    globalThis.__pcsShinyTimer = setInterval(() => {
+      try {
+        if (!panel.classList.contains('open') || !document.getElementById('pcs-shiny')) return;
+        renderShiny(readSave());
+      } catch (e) {}
+    }, 3000);
   }
 
   // ---------- 养成路线清单（v1.4，读存档自动打勾，纯只读） ----------
